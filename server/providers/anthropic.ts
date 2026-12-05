@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Connection, ModelDef } from '../types.js';
 import { ProviderError } from '../util.js';
-import type { LlmCall, ProviderAdapter } from './types.js';
+import { normalizeTurns } from './openai.js';
+import type { ChatReq, DeltaFn, LlmCall, ProviderAdapter } from './types.js';
 
 const VISION_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 
@@ -68,6 +69,43 @@ export const anthropicAdapter: ProviderAdapter = {
       .trim();
     if (!text) throw new ProviderError('Leere Antwort von Claude');
     return text;
+  },
+  async chat(conn: Connection, apiKey: string, model: ModelDef, req: ChatReq, onDelta: DeltaFn, signal?: AbortSignal) {
+    const c = client(conn, apiKey);
+    const messages: Anthropic.Beta.Messages.BetaMessageParam[] = normalizeTurns(req.turns).map((t) => {
+      const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
+      for (const img of t.images || []) {
+        if (!VISION_TYPES.has(img.mime) || t.role !== 'user') continue;
+        content.push({ type: 'image', source: { type: 'base64', media_type: img.mime as 'image/png', data: img.base64() } });
+      }
+      content.push({ type: 'text', text: t.text || '…' });
+      return { role: t.role, content };
+    });
+    const useFallbacks = FALLBACK_MODELS.test(model.model);
+    const stream = c.beta.messages.stream(
+      {
+        model: model.model,
+        max_tokens: req.maxTokens ?? 16000,
+        system: req.system,
+        messages,
+        output_config: { effort: 'medium' },
+        ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+      },
+      { signal },
+    );
+    let full = '';
+    for await (const event of stream) {
+      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+        full += event.delta.text;
+        onDelta(event.delta.text);
+      }
+    }
+    const final = await stream.finalMessage();
+    if (final.stop_reason === 'refusal' && !full) {
+      throw new ProviderError(`Claude hat die Anfrage abgelehnt${final.stop_details?.explanation ? ': ' + final.stop_details.explanation : ''}`, undefined, false);
+    }
+    if (!full) throw new ProviderError('Leere Antwort von Claude');
+    return full;
   },
   async test(conn, apiKey) {
     const c = client(conn, apiKey);

@@ -290,7 +290,7 @@ export const STATIC_MODELS: ModelDef[] = [
     free: 'nokey',
     freeNote: 'Komplett gratis ohne Konto – gedrosselt (~1 Bild / 45 s), max. ~768 px, kleines Wasserzeichen',
   }),
-  m('pollinations', 'llm', 'classic-text', 'Pollinations Text (ohne Anmeldung)', 55, 3, 0, {
+  m('pollinations', 'llm', 'classic-text', 'Pollinations Chat (ohne Anmeldung)', 66, 4, 0, {
     free: 'nokey',
     freeNote: 'Gratis ohne Konto – gedrosselt',
   }),

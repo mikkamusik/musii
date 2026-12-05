@@ -242,3 +242,36 @@ export function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message;
   return String(e);
 }
+
+/** Liest einen Server-Sent-Events-Stream und ruft onData für jedes data:-Feld auf */
+export async function readSse(res: Response, onData: (data: string, event?: string) => void): Promise<void> {
+  if (!res.body) return;
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const block = buf.slice(0, idx);
+      buf = buf.slice(idx).replace(/^\r?\n\r?\n/, '');
+      let event: string | undefined;
+      const data: string[] = [];
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+      }
+      if (data.length) onData(data.join('\n'), event);
+    }
+  }
+  if (buf.trim()) {
+    const data = buf
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('data:'))
+      .map((l) => l.slice(5).trim())
+      .join('\n');
+    if (data) onData(data);
+  }
+}

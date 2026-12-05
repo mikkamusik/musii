@@ -5,6 +5,7 @@ import { useStore, type Page } from '../store';
 import type { Asset } from '../types';
 
 const TILES: { page: Page; icon: string; title: string; text: string }[] = [
+  { page: 'chat', icon: 'chat', title: 'KI-Chat', text: 'Mit jeder KI chatten, Ideen & Drehbücher entwickeln – und Bilder, Videos, Stimmen und Musik direkt im Chat erzeugen.' },
   { page: 'video', icon: 'video', title: 'Video-Studio', text: '44 Kamerafahrten, 25 Effekte, Start-/Endframe, Ton – mit Veo, Sora, Kling, Runway & mehr.' },
   { page: 'image', icon: 'image', title: 'Bild-Studio', text: 'Fotorealistisch bis Anime – mit Stilen, Referenzen und Charakter-Konsistenz.' },
   { page: 'edit', icon: 'wand', title: 'Bearbeiten', text: 'Per Anweisung ändern, Inpainting, Upscale, Freistellen, Bild → Prompt.' },
@@ -42,6 +43,9 @@ export function Home() {
           </button>
           <button className="btn big" onClick={() => go('image')}>
             <Icon name="image" /> Bild erstellen
+          </button>
+          <button className="btn big" onClick={() => go('chat')}>
+            <Icon name="chat" /> KI-Chat
           </button>
           {realConns.length === 0 && (
             <button className="btn big" onClick={() => go('connections')}>

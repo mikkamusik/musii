@@ -6,6 +6,7 @@
 
 | Bereich | Was es kann |
 |---|---|
+| 💬 **KI-Chat** | Chatten mit jeder verbundenen Sprach-KI (Claude, GPT, Gemini, Groq, OpenRouter, Ollama, Pollinations gratis …) – Antworten live gestreamt, Bilder anhängen & analysieren, Gesprächsverlauf. Der Assistent **erzeugt auf Zuruf direkt Bilder, Videos, Stimmen und Musik** (auch mehrstufig: „Bild → Video daraus“) und zeigt die Ergebnisse im Chat |
 | 🎬 **Video-Studio** | Text→Video und Bild→Video mit **44 Kamerafahrten** (Dolly, Crash Zoom, Orbit, FPV, Bullet Time, Dolly Zoom …), kombinierbar als **Mix** (bis zu 3). Dazu **25 VFX-Effekte**, Start- **und** Endframe, Ton/Sounddesign, 4–12 s, bis 1080p, Varianten |
 | ⚡ **Local Motion** | Kamerafahrten **gratis im Browser** rendern (Canvas + MediaRecorder), ohne API und ohne Kosten |
 | 🖼️ **Bild-Studio** | Text→Bild mit 20 Stilen, Referenzbildern, Remix eines Ausgangsbildes, Negativ-Prompt, Seed, 1–4 Varianten, **Best-of-N mit KI-Jury** |

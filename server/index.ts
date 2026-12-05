@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { allModels, availableModels, connectionFor, isAvailable, isDisabled, isFree, refreshDynamic } from './catalog.js';
 import { applyPreset, COMFY_TEMPLATES, FREE_PRESETS, HF_SPACES, presetStatus } from './free.js';
+import { getChat, newChat, runActions, streamReply } from './chat.js';
 import os from 'node:os';
 import QRCode from 'qrcode';
 import { APP_PASSWORD, HOST, MEDIA_DIR, PORT, PUBLIC_URL_ENV, TRUST_LOCALHOST, WEB_DIST } from './config.js';
@@ -491,6 +492,67 @@ app.post(
   }),
 );
 app.get('/api/pipelines', wrap(async () => [...db.pipelines].reverse().slice(0, 100)));
+
+// ---------------- KI-Chat ----------------
+app.get(
+  '/api/chats',
+  wrap(async () =>
+    [...db.chats]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((c) => ({ id: c.id, title: c.title, modelId: c.modelId, updatedAt: c.updatedAt, count: c.messages.length })),
+  ),
+);
+app.post(
+  '/api/chats',
+  wrap(async (req) => newChat(typeof req.body?.modelId === 'string' ? req.body.modelId : 'auto')),
+);
+app.get(
+  '/api/chats/:id',
+  wrap(async (req) => getChat(param(req, 'id'))),
+);
+app.patch(
+  '/api/chats/:id',
+  wrap(async (req) => {
+    const c = getChat(param(req, 'id'));
+    if (typeof req.body.title === 'string') c.title = req.body.title.slice(0, 80) || c.title;
+    if (typeof req.body.modelId === 'string') c.modelId = req.body.modelId;
+    if (typeof req.body.autoRun === 'boolean') c.autoRun = req.body.autoRun;
+    save();
+    return c;
+  }),
+);
+app.delete(
+  '/api/chats/:id',
+  wrap(async (req) => {
+    db.chats = db.chats.filter((c) => c.id !== param(req, 'id'));
+    save();
+    return { ok: true };
+  }),
+);
+app.post('/api/chats/:id/messages', async (req, res) => {
+  try {
+    const chat = getChat(param(req, 'id'));
+    const content = String(req.body?.content || '').trim();
+    const images = Array.isArray(req.body?.images) ? req.body.images.map(String) : [];
+    if (!content && !images.length) return res.status(400).json({ error: 'Nachricht ist leer' });
+    await streamReply(chat, { content, images, modelId: req.body?.modelId }, res);
+  } catch (e) {
+    if (!res.headersSent) res.status(e instanceof ProviderError && e.status === 404 ? 404 : 500).json({ error: errMsg(e) });
+    else res.end();
+  }
+});
+app.post(
+  '/api/chats/:id/messages/:mid/run',
+  wrap(async (req) => {
+    const chat = getChat(param(req, 'id'));
+    const msg = chat.messages.find((m) => m.id === param(req, 'mid'));
+    if (!msg?.actions?.length) throw new ProviderError('Kein Auftrag in dieser Nachricht', 404, false);
+    const idx = req.body?.index;
+    const p = runActions(chat, msg, typeof idx === 'number' ? [idx] : undefined);
+    await Promise.race([p, new Promise((r) => setTimeout(r, 1500))]);
+    return msg;
+  }),
+);
 
 // ---------------- Gratis-Assistent ----------------
 app.get(

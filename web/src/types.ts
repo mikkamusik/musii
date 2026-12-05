@@ -278,3 +278,36 @@ export interface AppState {
 }
 
 export const isFreeModel = (m: Pick<Model, 'free' | 'provider'>) => !!m.free || m.provider === 'demo';
+
+export interface ChatAction {
+  label: string;
+  request: GenRequest;
+  jobId?: string;
+  error?: string;
+}
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  images?: string[];
+  actions?: ChatAction[];
+  modelId?: string;
+  error?: string;
+  createdAt: number;
+}
+export interface Chat {
+  id: string;
+  title: string;
+  modelId: string;
+  autoRun: boolean;
+  messages: ChatMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+export interface ChatSummary {
+  id: string;
+  title: string;
+  modelId: string;
+  updatedAt: number;
+  count: number;
+}

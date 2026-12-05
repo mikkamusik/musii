@@ -332,6 +332,44 @@ export const demoAdapter: ProviderAdapter = {
     if (call.images?.length) return 'a vivid, colorful abstract composition with soft gradients and glowing light orbs, cinematic lighting, high detail';
     return `${src}, ${looks[0]}, highly detailed`;
   },
+  async chat(_conn, _key, _model, req, onDelta, signal) {
+    // Offline-Assistent: erkennt einfache Wünsche und erzeugt passende Aufträge
+    const last = [...req.turns].reverse().find((t) => t.role === 'user');
+    const text = (last?.text || '').trim();
+    const hasImage = !!last?.images?.length || /Angehängt an die aktuelle Nachricht/.test(req.system);
+    const low = text.toLowerCase();
+    let action: Record<string, unknown> | null = null;
+    let intro = '';
+    if (/musik|song|beat|melodie|soundtrack/.test(low)) {
+      action = { task: 'music', prompt: text, duration: 20 };
+      intro = 'Ich komponiere dir dazu ein kurzes Musikstück.';
+    } else if (/(lies|sprich|vorlesen|vertone|stimme|sag)\b/.test(low)) {
+      action = { task: 'tts', prompt: text.replace(/^(bitte\s+)?(lies|sprich|sag)\s*(vor|mal)?:?\s*/i, '') };
+      intro = 'Ich vertone den Text.';
+    } else if (/video|animier|clip|film|beweg/.test(low)) {
+      action = hasImage
+        ? { task: 'image-to-video', prompt: text, image: '@attached', camera: ['dolly-in'], duration: 5 }
+        : { task: 'text-to-video', prompt: text, camera: ['dolly-in'], duration: 5, aspectRatio: '16:9' };
+      intro = hasImage ? 'Ich animiere dein Bild mit einer langsamen Kamerafahrt.' : 'Ich erstelle dazu ein kurzes Video mit Kamerafahrt.';
+    } else if (hasImage && /änder|bearbeit|mach.*(daraus|es)|ersetz|hintergrund/.test(low)) {
+      action = { task: 'image-edit', prompt: text, image: '@attached' };
+      intro = 'Ich bearbeite dein Bild entsprechend.';
+    } else if (/bild|foto|zeichne|male|erstell|generier|poster|logo|illustration/.test(low)) {
+      action = { task: 'text-to-image', prompt: text, aspectRatio: '16:9', count: 2, style: 'cinematic' };
+      intro = 'Hier sind zwei Bildvarianten dazu.';
+    }
+    const answer = action
+      ? `${intro}\n\n\`\`\`musii\n${JSON.stringify(action)}\n\`\`\`\n\n_(Offline-Demo-Assistent – für echte Antworten unter „Gratis-KI“ ein Sprachmodell aktivieren, z. B. Pollinations oder Gemini.)_`
+      : `Ich bin der **Offline-Demo-Assistent** von MUSII. Echte Gespräche, Ideen und Drehbücher bekommst du, sobald ein Sprachmodell verbunden ist – kostenlos z. B. über **Gratis-KI → Pollinations** (ohne Konto), **Gemini Free Tier** oder **OpenRouter :free**.\n\nSchon jetzt kann ich Aufträge starten. Probier zum Beispiel:\n- „Erstelle ein Bild von einem Leuchtturm im Sturm“\n- „Mach ein Video von einer Stadt bei Nacht“\n- „Komponiere einen ruhigen Lo-Fi-Beat“`;
+    let out = '';
+    for (const word of answer.split(/(\s+)/)) {
+      if (signal?.aborted) break;
+      out += word;
+      onDelta(word);
+      if (word.trim()) await sleep(12, signal).catch(() => undefined);
+    }
+    return out;
+  },
   async test() {
     return `Bereit${hasFfmpeg() ? ' – ffmpeg gefunden, Demo-Videos aktiv' : ' – ohne ffmpeg (Videos über Local Motion im Browser)'}`;
   },

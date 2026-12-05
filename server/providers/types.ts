@@ -31,6 +31,19 @@ export interface LlmCall {
   effort?: 'low' | 'medium' | 'high';
 }
 
+/** Ein Gesprächsverlauf für den KI-Chat */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  images?: MediaInput[];
+}
+export interface ChatReq {
+  system: string;
+  turns: ChatTurn[];
+  maxTokens?: number;
+}
+export type DeltaFn = (text: string) => void;
+
 export interface ConfigField {
   key: string;
   label: string;
@@ -60,6 +73,8 @@ export interface ProviderAdapter {
   info: ProviderInfo;
   run(ctx: RunCtx): Promise<ProviderOutput[]>;
   llm?(conn: Connection, apiKey: string, model: ModelDef, call: LlmCall, signal?: AbortSignal): Promise<string>;
+  /** Mehrstufiger Chat mit Live-Ausgabe (optional – sonst wird llm() genutzt) */
+  chat?(conn: Connection, apiKey: string, model: ModelDef, req: ChatReq, onDelta: DeltaFn, signal?: AbortSignal): Promise<string>;
   test?(conn: Connection, apiKey: string): Promise<string>;
   /** Dynamische Modelle (z. B. Ollama, OpenRouter) */
   listModels?(conn: Connection, apiKey: string): Promise<ModelDef[]>;

@@ -154,7 +154,25 @@ MUSII läuft dabei kostenlos auf einem Cloud-Rechner von GitHub. GitHub gibt lau
 
 ![Gratis-KI-Seite](docs/anleitung/02-mac-gratis.jpg)
 
-### Schritt 2: Dein erstes Bild
+### Schritt 2: Mit dem KI-Chat loslegen (der einfachste Weg)
+
+1. Links (am Handy oben) auf **KI-Chat** tippen.
+2. Einfach schreiben, was du willst, zum Beispiel:
+   - *„Gib mir 5 Ideen für ein Reel über meinen neuen Song“*: Antworten, Ideen, Drehbücher, Prompts.
+   - *„Erstelle ein Albumcover: Neon-Großstadt bei Nacht“*: MUSII **erzeugt das Bild direkt im Chat**.
+   - *„Mach daraus ein kurzes Video mit Drohnenflug“*: MUSII nimmt das letzte Bild und animiert es.
+   - *„Komponiere einen ruhigen Lo-Fi-Beat“* oder *„Lies diesen Text vor: …“*: Musik und Stimme.
+3. **Bilder anhängen:** Büroklammer (hochladen), Raster-Symbol (aus der Bibliothek) oder einfach einfügen. Dann z. B. *„Was kann ich an diesem Foto verbessern?“* oder *„Mach daraus ein Video“*.
+4. Oben wählst du die **Sprach-KI** (Auto = beste verbundene, im Gratis-Modus die beste kostenlose). Der Schalter **„Aufträge automatisch starten“** legt fest, ob Bilder/Videos sofort entstehen oder erst nach Tipp auf **Erzeugen**.
+5. An jedem Bild in der App führt der **Sprechblasen-Knopf** direkt in den Chat („mit MUSII besprechen“).
+
+![KI-Chat am Mac](docs/anleitung/08-mac-ki-chat.jpg)
+
+<img src="docs/anleitung/09-iphone-ki-chat.jpg" width="240" alt="KI-Chat auf dem iPhone">
+
+> 🆓 Der Chat funktioniert **sofort kostenlos ohne Konto** über Pollinations (Gratis-KI aktivieren). Mit Gemini, Groq, OpenRouter, Claude oder GPT werden die Antworten noch besser. Jede verbundene Sprach-KI kann im Chat genutzt werden.
+
+### Schritt 3: Dein erstes Bild im Studio
 
 1. **Bild** öffnen.
 2. Idee eintippen, z. B. *„Ein Leuchtturm bei Sonnenuntergang über ruhigem Meer, Fotografie“*.
@@ -162,7 +180,7 @@ MUSII läuft dabei kostenlos auf einem Cloud-Rechner von GitHub. GitHub gibt lau
 4. **Bild erzeugen** tippen. Das Ergebnis erscheint nach einigen Sekunden.
    *Tipp:* **✨ Verbessern** formuliert deine Idee zu einem Profi-Prompt um.
 
-### Schritt 3: Aus dem Bild ein Video machen
+### Schritt 4: Aus dem Bild ein Video machen
 
 1. Unter dem Bild auf **Animieren** tippen. Das Bild wird zum Startbild im **Video-Studio**.
 2. Eine **Kamerabewegung** wählen (z. B. *Dolly In*). Bis zu drei Bewegungen lassen sich kombinieren.
@@ -170,7 +188,7 @@ MUSII läuft dabei kostenlos auf einem Cloud-Rechner von GitHub. GitHub gibt lau
 4. **Video erzeugen**: Im Gratis-Modus nimmt MUSII *Wan 2.2* oder *LTX-Video* auf Gratis-GPUs.
    **Oder** als Modell **⚡ Local Motion** wählen. Das rendert die Kamerafahrt sofort und unbegrenzt im Browser.
 
-### Schritt 4: Alles wiederfinden
+### Schritt 5: Alles wiederfinden
 
 - **Bibliothek:** alle Bilder, Videos und Audios mit Download, Favoriten, *Verlängern*, *Upscale*, *Freistellen*.
 - **Warteschlange** (unten rechts): zeigt, was gerade gerechnet wird.

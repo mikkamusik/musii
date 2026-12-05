@@ -1,5 +1,5 @@
 import { http, httpJson, ProviderError } from '../util.js';
-import { chatCompletion } from './openai.js';
+import { chatCompletion, openaiStreamChat } from './openai.js';
 import type { ProviderAdapter } from './types.js';
 import { dimsFor } from './types.js';
 
@@ -34,6 +34,9 @@ export const huggingfaceAdapter: ProviderAdapter = {
   },
   async llm(conn, apiKey, model, call, signal) {
     return chatCompletion(`${(conn.baseUrl || BASE).replace(/\/$/, '')}/v1`, apiKey, model.model, call, { signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(`${(conn.baseUrl || BASE).replace(/\/$/, '')}/v1`, apiKey, model.model, req, onDelta, { signal, noImages: true });
   },
   async test(_conn, apiKey) {
     const j = await httpJson('https://huggingface.co/api/whoami-v2', { headers: { Authorization: `Bearer ${apiKey}` }, timeoutMs: 20_000 });

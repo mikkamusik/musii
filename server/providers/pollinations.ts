@@ -1,7 +1,7 @@
 import type { ProviderOutput } from '../files.js';
 import type { Connection, ModelDef, Task } from '../types.js';
 import { http, httpJson, ProviderError, sleep } from '../util.js';
-import { chatCompletion } from './openai.js';
+import { chatCompletion, openaiStreamChat } from './openai.js';
 import type { LlmCall, ProviderAdapter, RunCtx } from './types.js';
 import { dimsFor, parseAspect } from './types.js';
 
@@ -153,6 +153,13 @@ export const pollinationsAdapter: ProviderAdapter = {
     const text = (await res.text()).trim();
     if (!text) throw new ProviderError('Leere Antwort von Pollinations');
     return text;
+  },
+  async chat(_conn, apiKey, model, req, onDelta, signal) {
+    if (model.model === 'classic-text') {
+      // Classic-API: OpenAI-kompatibel, kostenlos ohne Konto (gedrosselt)
+      return openaiStreamChat('', '', 'openai', req, onDelta, { signal, noImages: true, url: 'https://text.pollinations.ai/openai' });
+    }
+    return openaiStreamChat(`${GEN}/v1`, apiKey, model.model, req, onDelta, { signal });
   },
   async listModels(conn: Connection, apiKey: string) {
     // Gen-Modelle nur anbieten, wenn ein Schlüssel hinterlegt ist

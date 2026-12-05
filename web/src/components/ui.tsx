@@ -37,6 +37,10 @@ const PATHS: Record<string, string> = {
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   extend: 'M4 12h12M12 6l6 6-6 6M20 5v14',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  chat: 'M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5',
+  send: 'M4 12l16-8-6 16-3-7-7-1z',
+  stop: 'M7 7h10v10H7z',
+  clip: 'M16 6l-7.5 7.5a2.1 2.1 0 0 0 3 3L19 9a4 4 0 0 0-5.7-5.7L5.6 11a6 6 0 0 0 8.5 8.5L20 13.6',
 };
 
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {

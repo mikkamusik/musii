@@ -1,7 +1,7 @@
 import type { ProviderOutput } from '../files.js';
 import type { Connection, ModelDef } from '../types.js';
 import { http, httpJson, ProviderError } from '../util.js';
-import { chatCompletion } from './openai.js';
+import { chatCompletion, openaiStreamChat } from './openai.js';
 import type { LlmCall, ProviderAdapter } from './types.js';
 import { dimsFor } from './types.js';
 
@@ -71,6 +71,9 @@ export const cloudflareAdapter: ProviderAdapter = {
   },
   async llm(conn: Connection, apiKey: string, model: ModelDef, call: LlmCall, signal?: AbortSignal) {
     return chatCompletion(`${accountBase(conn)}/v1`, apiKey, model.model, { ...call, images: undefined }, { signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(`${accountBase(conn)}/v1`, apiKey, model.model, req, onDelta, { signal, noImages: true });
   },
   async test(conn, apiKey) {
     accountBase(conn);

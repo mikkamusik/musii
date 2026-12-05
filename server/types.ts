@@ -278,6 +278,35 @@ export interface Settings {
   publicUrl?: string;
 }
 
+export interface ChatAction {
+  /** Kurzbeschreibung für die Karte im Chat */
+  label: string;
+  request: GenRequest;
+  jobId?: string;
+  error?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  images?: string[];
+  actions?: ChatAction[];
+  modelId?: string;
+  error?: string;
+  createdAt: number;
+}
+
+export interface Chat {
+  id: string;
+  title: string;
+  modelId: string;
+  autoRun: boolean;
+  messages: ChatMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DbShape {
   version: number;
   connections: Connection[];
@@ -289,5 +318,6 @@ export interface DbShape {
   arenas: Arena[];
   pipelines: Pipeline[];
   ledger: LedgerEntry[];
+  chats: Chat[];
   settings: Settings;
 }

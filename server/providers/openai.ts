@@ -1,7 +1,7 @@
 import type { ProviderOutput } from '../files.js';
 import type { Connection, ModelDef } from '../types.js';
-import { http, httpJson, poll, ProviderError } from '../util.js';
-import type { LlmCall, ProviderAdapter, RunCtx } from './types.js';
+import { http, httpJson, poll, ProviderError, readSse } from '../util.js';
+import type { ChatReq, ChatTurn, DeltaFn, LlmCall, ProviderAdapter, RunCtx } from './types.js';
 import { nearestAspect, nearestDuration } from './types.js';
 
 // ---------- Gemeinsame Funktionen für alle OpenAI-kompatiblen APIs ----------
@@ -37,6 +37,70 @@ export async function chatCompletion(
   const text = typeof msg?.content === 'string' ? msg.content : Array.isArray(msg?.content) ? msg.content.map((c: any) => c.text || '').join('') : '';
   if (!text) throw new ProviderError('Leere Antwort vom Sprachmodell');
   return text;
+}
+
+/** Bereinigt einen Verlauf: keine leeren Beiträge, Rollen abwechselnd, Beginn mit Nutzer */
+export function normalizeTurns(turns: ChatTurn[]): ChatTurn[] {
+  const out: ChatTurn[] = [];
+  for (const t of turns) {
+    if (!t.text.trim() && !t.images?.length) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === t.role) {
+      last.text = `${last.text}\n\n${t.text}`.trim();
+      last.images = [...(last.images || []), ...(t.images || [])];
+    } else out.push({ ...t, images: t.images ? [...t.images] : undefined });
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
+/** Streaming-Chat für alle OpenAI-kompatiblen APIs */
+export async function openaiStreamChat(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  req: ChatReq,
+  onDelta: DeltaFn,
+  opts: { headers?: Record<string, string>; useMaxCompletionTokens?: boolean; signal?: AbortSignal; noImages?: boolean; url?: string } = {},
+): Promise<string> {
+  const messages: any[] = [{ role: 'system', content: req.system }];
+  for (const t of normalizeTurns(req.turns)) {
+    const imgs = opts.noImages ? [] : t.images || [];
+    messages.push({
+      role: t.role,
+      content: imgs.length ? [{ type: 'text', text: t.text }, ...imgs.map((i) => ({ type: 'image_url', image_url: { url: i.dataUri() } }))] : t.text,
+    });
+  }
+  const body: Record<string, unknown> = { model, messages, stream: true };
+  if (opts.useMaxCompletionTokens) body.max_completion_tokens = req.maxTokens ?? 8000;
+  else body.max_tokens = req.maxTokens ?? 8000;
+  const headers: Record<string, string> = { ...(opts.headers || {}) };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const res = await http(opts.url || `${baseUrl.replace(/\/$/, '')}/chat/completions`, { json: body, headers, signal: opts.signal, timeoutMs: 10 * 60_000 });
+  if ((res.headers.get('content-type') || '').includes('application/json')) {
+    // Anbieter ohne Streaming: komplette Antwort
+    const j: any = await res.json();
+    const text = j?.choices?.[0]?.message?.content || '';
+    if (text) onDelta(text);
+    return text;
+  }
+  let full = '';
+  await readSse(res, (data) => {
+    if (data === '[DONE]') return;
+    try {
+      const j = JSON.parse(data);
+      if (j?.error) throw new ProviderError(j.error.message || JSON.stringify(j.error));
+      const d = j?.choices?.[0]?.delta?.content;
+      if (typeof d === 'string' && d) {
+        full += d;
+        onDelta(d);
+      }
+    } catch (e) {
+      if (e instanceof ProviderError) throw e;
+    }
+  });
+  if (!full) throw new ProviderError('Leere Antwort vom Sprachmodell');
+  return full;
 }
 
 export async function imagesGenerate(
@@ -166,6 +230,9 @@ export const openaiAdapter: ProviderAdapter = {
   run: runOpenAI,
   async llm(conn: Connection, apiKey: string, model: ModelDef, call: LlmCall, signal?: AbortSignal) {
     return chatCompletion(conn.baseUrl || OPENAI_BASE, apiKey, model.model, call, { useMaxCompletionTokens: true, signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(conn.baseUrl || OPENAI_BASE, apiKey, model.model, req, onDelta, { useMaxCompletionTokens: true, signal });
   },
   async test(conn, apiKey) {
     const j = await httpJson(`${(conn.baseUrl || OPENAI_BASE).replace(/\/$/, '')}/models`, {

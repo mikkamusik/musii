@@ -23,6 +23,7 @@ export function useAssetActions() {
     animate: (a: Asset) => go('video', { image: a.id, prompt: (a.meta?.originalPrompt as string) || '' }),
     edit: (a: Asset) => go('edit', { image: a.id }),
     avatar: (a: Asset) => go('avatar', a.kind === 'audio' ? { audio: a.id } : a.kind === 'video' ? { video: a.id } : { image: a.id }),
+    chat: (a: Asset) => go('chat', { image: a.id }),
     async upscale(a: Asset) {
       const job = await generate(a.kind === 'video' ? { task: 'upscale-video', video: a.id, modelId: 'auto', scale: 2 } : { task: 'upscale-image', image: a.id, modelId: 'auto', scale: 2 });
       if (job) toast('Upscale gestartet', 'ok');
@@ -72,6 +73,9 @@ export function AssetActions({ asset, onDone }: { asset: Asset; onDone?: () => v
           </button>
           <button className="btn small" onClick={wrap(() => act.avatar(asset))} title="Sprechen lassen (Avatar)">
             <Icon name="avatar" size={14} />
+          </button>
+          <button className="btn small" onClick={wrap(() => act.chat(asset))} title="Mit MUSII im KI-Chat besprechen">
+            <Icon name="chat" size={14} />
           </button>
         </>
       )}

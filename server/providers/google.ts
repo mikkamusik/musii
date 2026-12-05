@@ -1,7 +1,8 @@
 import type { ProviderOutput } from '../files.js';
 import type { Connection, ModelDef } from '../types.js';
-import { httpJson, poll, ProviderError } from '../util.js';
-import type { LlmCall, ProviderAdapter, RunCtx } from './types.js';
+import { http, httpJson, poll, ProviderError, readSse } from '../util.js';
+import { normalizeTurns } from './openai.js';
+import type { ChatReq, DeltaFn, LlmCall, ProviderAdapter, RunCtx } from './types.js';
 import { nearestAspect, nearestDuration } from './types.js';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -198,6 +199,33 @@ export const googleAdapter: ProviderAdapter = {
     const text = (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join('');
     if (!text) throw new ProviderError('Leere Antwort von Gemini');
     return text;
+  },
+  async chat(conn: Connection, apiKey: string, model: ModelDef, req: ChatReq, onDelta: DeltaFn, signal?: AbortSignal) {
+    const contents = normalizeTurns(req.turns).map((t) => ({
+      role: t.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: t.text || '…' }, ...(t.images || []).map(inline)],
+    }));
+    const res = await http(`${base(conn)}/models/${model.model}:streamGenerateContent?alt=sse`, {
+      json: { contents, systemInstruction: { parts: [{ text: req.system }] }, generationConfig: { maxOutputTokens: req.maxTokens ?? 8000 } },
+      headers: { 'x-goog-api-key': apiKey },
+      signal,
+      timeoutMs: 10 * 60_000,
+    });
+    let full = '';
+    await readSse(res, (data) => {
+      try {
+        const j = JSON.parse(data);
+        const text = (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join('');
+        if (text) {
+          full += text;
+          onDelta(text);
+        }
+      } catch {
+        /* Keep-alive o. ä. */
+      }
+    });
+    if (!full) throw new ProviderError('Leere Antwort von Gemini');
+    return full;
   },
   async test(conn, apiKey) {
     const j = await httpJson(`${base(conn)}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey }, timeoutMs: 20_000 });

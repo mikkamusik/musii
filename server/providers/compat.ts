@@ -1,7 +1,7 @@
 import type { ProviderOutput } from '../files.js';
 import type { Connection, ModelDef } from '../types.js';
 import { httpJson, ProviderError } from '../util.js';
-import { chatCompletion, imagesGenerate, speech } from './openai.js';
+import { chatCompletion, imagesGenerate, openaiStreamChat, speech } from './openai.js';
 import type { LlmCall, ProviderAdapter, RunCtx } from './types.js';
 import { nearestAspect } from './types.js';
 
@@ -53,6 +53,9 @@ export const openrouterAdapter: ProviderAdapter = {
   },
   async llm(conn: Connection, apiKey: string, model: ModelDef, call: LlmCall, signal?: AbortSignal) {
     return chatCompletion(conn.baseUrl || OR_BASE, apiKey, model.model, call, { headers: OR_HEADERS, signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(conn.baseUrl || OR_BASE, apiKey, model.model, req, onDelta, { headers: OR_HEADERS, signal, noImages: !model.features?.vision });
   },
   async listModels(conn) {
     // Alle aktuell kostenlosen Modelle (Preis 0, Suffix :free) automatisch anbieten
@@ -115,6 +118,9 @@ export const ollamaAdapter: ProviderAdapter = {
   },
   async llm(conn, apiKey, model, call, signal) {
     return chatCompletion(`${(conn.baseUrl || OLLAMA_BASE).replace(/\/$/, '')}/v1`, apiKey, model.model, call, { signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(`${(conn.baseUrl || OLLAMA_BASE).replace(/\/$/, '')}/v1`, apiKey, model.model, req, onDelta, { signal, noImages: !model.features?.vision });
   },
   async listModels(conn) {
     const j = await httpJson(`${(conn.baseUrl || OLLAMA_BASE).replace(/\/$/, '')}/api/tags`, { timeoutMs: 5000 });
@@ -191,6 +197,9 @@ export const compatAdapter: ProviderAdapter = {
   },
   async llm(conn, apiKey, model, call, signal) {
     return chatCompletion(conn.baseUrl || '', apiKey, model.model, call, { signal });
+  },
+  async chat(conn, apiKey, model, req, onDelta, signal) {
+    return openaiStreamChat(conn.baseUrl || '', apiKey, model.model, req, onDelta, { signal, noImages: !model.features?.vision });
   },
   async test(conn, apiKey) {
     const j = await httpJson(`${(conn.baseUrl || '').replace(/\/$/, '')}/models`, {

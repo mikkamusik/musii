@@ -4,6 +4,7 @@ import type { AppState, Arena, Asset, GenRequest, Job, Model, Pipeline, Task } f
 
 export type Page =
   | 'home'
+  | 'chat'
   | 'image'
   | 'video'
   | 'edit'
@@ -59,7 +60,7 @@ const Ctx = createContext<Store | null>(null);
 
 function pageFromHash(): Page {
   const h = location.hash.replace(/^#\/?/, '') as Page;
-  const valid: Page[] = ['home', 'image', 'video', 'edit', 'avatar', 'audio', 'arena', 'workflows', 'characters', 'library', 'free', 'connections'];
+  const valid: Page[] = ['home', 'chat', 'image', 'video', 'edit', 'avatar', 'audio', 'arena', 'workflows', 'characters', 'library', 'free', 'connections'];
   return valid.includes(h) ? h : 'home';
 }
 

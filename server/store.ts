@@ -35,6 +35,7 @@ function emptyDb(): DbShape {
     arenas: [],
     pipelines: [],
     ledger: [],
+    chats: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -76,6 +77,7 @@ export function save(immediate = false) {
     if (db.ledger.length > 5000) db.ledger.splice(0, db.ledger.length - 5000);
     if (db.arenas.length > 300) db.arenas.splice(0, db.arenas.length - 300);
     if (db.pipelines.length > 300) db.pipelines.splice(0, db.pipelines.length - 300);
+    if (db.chats.length > 200) db.chats.splice(0, db.chats.length - 200);
     const tmp = DB_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
     fs.renameSync(tmp, DB_FILE);

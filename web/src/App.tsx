@@ -7,6 +7,7 @@ import { Arena } from './pages/Arena';
 import { AudioStudio } from './pages/AudioStudio';
 import { AvatarStudio } from './pages/AvatarStudio';
 import { Characters } from './pages/Characters';
+import { Chat } from './pages/Chat';
 import { Connections } from './pages/Connections';
 import { EditStudio } from './pages/EditStudio';
 import { Free } from './pages/Free';
@@ -19,7 +20,8 @@ import { useStore, type Page } from './store';
 
 const NAV: { group?: string; page: Page; label: string; icon: string; title: string; sub: string }[] = [
   { page: 'home', label: 'Start', icon: 'home', title: 'Willkommen', sub: 'Dein KI-Studio für Bild, Video und Ton' },
-  { group: 'Erstellen', page: 'video', label: 'Video', icon: 'video', title: 'Video-Studio', sub: 'Text oder Bild zu Video – mit Kamerafahrten, Effekten und Ton' },
+  { group: 'Erstellen', page: 'chat', label: 'KI-Chat', icon: 'chat', title: 'KI-Chat', sub: 'Ideen, Drehbücher und Prompts – und direkt Bilder, Videos, Stimmen und Musik erzeugen' },
+  { page: 'video', label: 'Video', icon: 'video', title: 'Video-Studio', sub: 'Text oder Bild zu Video – mit Kamerafahrten, Effekten und Ton' },
   { page: 'image', label: 'Bild', icon: 'image', title: 'Bild-Studio', sub: 'Text zu Bild mit Stilen, Referenzen und Charakteren' },
   { page: 'edit', label: 'Bearbeiten', icon: 'wand', title: 'Bearbeiten & Verbessern', sub: 'Anweisungen, Inpainting, Upscale, Freistellen' },
   { page: 'avatar', label: 'Avatar', icon: 'avatar', title: 'Sprechender Avatar', sub: 'Lipsync aus Foto oder Video – mit Text oder Audio' },
@@ -85,7 +87,7 @@ export function App() {
   ));
 
   return (
-    <div className="app">
+    <div className={`app page-${page}`}>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-logo">
@@ -137,6 +139,7 @@ export function App() {
           ) : (
             <>
               {page === 'home' && <Home />}
+              {page === 'chat' && <Chat />}
               {page === 'image' && <ImageStudio />}
               {page === 'video' && <VideoStudio />}
               {page === 'edit' && <EditStudio />}
