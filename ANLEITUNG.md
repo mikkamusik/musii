@@ -46,11 +46,14 @@ Danach geht es für alle mit **Teil E: Erste Schritte** weiter.
 
 ![MUSII auf dem Mac](docs/anleitung/01-mac-start.jpg)
 
-**Der Mac sagt „kann nicht geöffnet werden, da der Entwickler nicht verifiziert ist“?**
-Das ist normal bei Dateien aus dem Internet. So geht es trotzdem:
+**Der Mac sagt „… nicht geöffnet – Apple konnte nicht überprüfen, ob … frei von Schadsoftware ist“?**
+Das ist normal bei Dateien aus dem Internet. Klicke auf **Fertig**, auf keinen Fall auf *In den Papierkorb legen*. So geht es trotzdem:
 - **Variante 1:** *Systemeinstellungen → Datenschutz & Sicherheit* → ganz nach unten scrollen → bei „MUSII-starten.command wurde blockiert“ auf **Dennoch öffnen** klicken.
 - **Variante 2:** Rechtsklick (oder Ctrl+Klick) auf die Datei → **Öffnen** → **Öffnen**.
-- **Variante 3 (klappt immer):** Programm **Terminal** öffnen, `bash ` eintippen (mit Leerzeichen), die Datei ins Terminal-Fenster ziehen und **Enter** drücken.
+- **Variante 3 (klappt immer):** Programm **Terminal** öffnen, `bash ` eintippen (mit Leerzeichen), die Datei aus dem Finder ins Terminal-Fenster ziehen und **Enter** drücken.
+- **Einmalig dauerhaft freigeben:** Im Terminal `xattr -dr com.apple.quarantine ` eintippen (mit Leerzeichen am Ende), den **MUSII-Ordner** ins Terminal ziehen und **Enter** drücken. Danach funktioniert der Doppelklick immer.
+
+> ⚠️ Den **Inhalt** der `.command`-Datei nicht ins Terminal kopieren, und den Dateinamen nicht einfach eintippen. Das Terminal weiß dann nicht, wo der MUSII-Ordner liegt (Fehler „command not found“ bzw. „dirname: illegal option“).
 
 > 💾 Deine Bilder, Videos und Einstellungen liegen im Ordner **`MUSII-Daten`** in deinem Benutzerordner. Bei Updates bleiben sie erhalten.
 
