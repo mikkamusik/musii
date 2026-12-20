@@ -42,8 +42,8 @@ def box(maxclass, objtext=None, ins=1, outs=0, outtypes=None, rect=(0, 0, 100, 2
     return oid
 
 
-def obj(text, ins=1, outs=1, x=0, y=0, w=None, outtypes=None):
-    return box("newobj", text, ins, outs, outtypes, (x, y, w or max(40, 7 * len(text) + 10), 22))
+def obj(text, ins=1, outs=1, x=0, y=0, w=None, outtypes=None, **attrs):
+    return box("newobj", text, ins, outs, outtypes, (x, y, w or max(40, 7 * len(text) + 10), 22), **attrs)
 
 
 def wire(src, dst, so=0, di=0):
@@ -101,12 +101,13 @@ vol = box("live.dial", None, 1, 2, ["", "float"], (570, 300, 44, 48), (546, 32, 
           **param("Preview Volume", "Vol", 0, parameter_mmin=-70.0, parameter_mmax=6.0,
                   parameter_unitstyle=4, parameter_initial_enable=1, parameter_initial=[-6.0]))
 
-status = box("comment", "Bereit", 1, 0, rect=(20, 430, 586, 18), pres=(8, 146, 586, 18),
+status = box("comment", "Startet …", 1, 0, rect=(20, 430, 586, 18), pres=(8, 146, 586, 18),
              fontsize=10.0, varname="status")
 
 # ------------------------------------------------------------- Logik ----
-node = obj("node.script fsf_node.js @autostart 1 @watch 0", 1, 2, 20, 200, outtypes=["", ""])
-route = obj("route res status loaded insert", 2, 5, 20, 240)
+funnel = obj("t a", 1, 1, 20, 170, varname="fsf_in")
+node = obj("node.script fsf_node.js @autostart 1 @watch 0", 1, 2, 20, 200, outtypes=["", ""], varname="fsf_node")
+route = obj("route res status loaded insert ready", 2, 6, 20, 240, varname="fsf_route")
 
 p_search = obj("prepend search", x=20, y=80)
 t_srch = obj("t b", x=290, y=70)
@@ -127,7 +128,8 @@ wire(b_insert, t_insert)
 wire(b_prev, t_prev)
 wire(b_next, t_next)
 for src in (p_search, p_lic, p_kind, p_sel, t_insert, t_prev, t_next):
-    wire(src, node)
+    wire(src, funnel)
+wire(funnel, node)
 
 wire(node, route)
 
@@ -185,6 +187,9 @@ wire(p_ins, js)
 wire(t_target, p_tgt)
 wire(p_tgt, js)
 wire(js, status)
+t_ready = obj("t node_ready", x=150, y=480)
+wire(route, t_ready, 4)
+wire(t_ready, js)
 
 patcher = {
     "patcher": {

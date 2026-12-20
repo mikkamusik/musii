@@ -426,6 +426,7 @@ maxApi.addHandlers({
   reveal: () => status("Samples liegen in: " + state.folder),
 });
 
+maxApi.outlet("ready");
 status("Bereit · Begriff eingeben + Enter · Ordner: " + state.folder);
 
 module.exports = { searchOpenverse, searchArchive, resolveArchiveFile, licenseFromUrl, extFrom, sanitize, state, download };

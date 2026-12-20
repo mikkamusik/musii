@@ -16,6 +16,60 @@ outlets = 1;
 var target = 0;
 var lastCreatedTrackId = 0;
 
+/* ---------- Node-Wächter ----------------------------------------------
+ * Ein nicht eingefrorenes Device findet [node.script fsf_node.js] nur,
+ * wenn der Ordner im Max-Suchpfad liegt. Meldet sich Node nicht, wird
+ * node.script mit dem absoluten Pfad neben der .amxd neu angelegt.
+ */
+var P = this.patcher;
+var nodeReady = false;
+var nodeAttempt = 0;
+var watch = new Task(checkNode, this);
+
+function loadbang() {
+  status("Startet … (Suche wird geladen)");
+  watch.schedule(4000);
+}
+
+function node_ready() {
+  nodeReady = true;
+}
+
+function deviceFolder() {
+  var fp = String(P.filepath || "");
+  if (!fp) return "";
+  var i = Math.max(fp.lastIndexOf("/"), fp.lastIndexOf("\\"));
+  return i >= 0 ? fp.substring(0, i + 1) : "";
+}
+
+function checkNode() {
+  if (nodeReady) return;
+  nodeAttempt++;
+  if (nodeAttempt === 1) {
+    var dir = deviceFolder();
+    if (!dir) {
+      status("Suche startet nicht: Device-Pfad unbekannt. Device-Editor öffnen, speichern, neu laden.");
+      return;
+    }
+    try {
+      var input = P.getnamed("fsf_in");
+      var route = P.getnamed("fsf_route");
+      var old = P.getnamed("fsf_node");
+      if (old) P.remove(old);
+      var n = P.newdefault(20, 700, "node.script", dir + "fsf_node.js", "@autostart", 1, "@watch", 0);
+      n.varname = "fsf_node";
+      P.connect(input, 0, n, 0);
+      P.connect(n, 0, route, 0);
+      post("FreeSampleFinder: node.script neu gestartet mit " + dir + "fsf_node.js\n");
+    } catch (e) {
+      post("FreeSampleFinder: Fallback fehlgeschlagen: " + e + "\n");
+    }
+    watch.schedule(8000);
+    return;
+  }
+  status("Suche startet nicht: fsf_node.js fehlt neben der .amxd oder Node for Max blockiert (Max-Fenster prüfen).");
+}
+
 function status(msg) {
   outlet(0, "set", msg);
 }
