@@ -378,10 +378,36 @@ async function insert() {
 /* Max-Handler                                                         */
 /* ------------------------------------------------------------------ */
 
+/* Zweiter Eingabeweg: Tastendrücke des Suchfelds (ASCII) mitschreiben.
+ * Falls die Textausgabe des Felds nicht ankommt, sucht Enter/„Suchen“
+ * trotzdem mit dem getippten Text. */
+let keyBuf = "";
+let lastSearch = 0;
+function searchFromKeys() {
+  setTimeout(() => {
+    if (Date.now() - lastSearch < 600) return; // reguläre Suche kam an
+    if (!keyBuf.trim()) return status("Suchfeld ist leer – Begriff eintippen");
+    maxApi.post("FSF: Suche über Tastenpuffer: " + keyBuf);
+    state.query = keyBuf.trim();
+    state.page = 1;
+    runSearch();
+  }, 400);
+}
+
 maxApi.addHandlers({
+  key: (code) => {
+    const c = Number(code);
+    if (c === 13 || c === 10 || c === 3) return searchFromKeys();
+    if (c === 8 || c === 127) keyBuf = keyBuf.slice(0, -1);
+    else if (c >= 32) keyBuf += String.fromCharCode(c);
+  },
+  go: () => searchFromKeys(),
   search: (...words) => {
+    lastSearch = Date.now();
     if (words[0] === "text") words.shift(); // textedit setzt "text" davor
+    maxApi.post("FSF: search " + words.join(" "));
     state.query = words.join(" ").trim();
+    keyBuf = state.query;
     state.page = 1;
     return runSearch();
   },

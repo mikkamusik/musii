@@ -46,6 +46,14 @@ def obj(text, ins=1, outs=1, x=0, y=0, w=None, outtypes=None, **attrs):
     return box("newobj", text, ins, outs, outtypes, (x, y, w or max(40, 7 * len(text) + 10), 22), **attrs)
 
 
+def msgbox(text, x=0, y=0):
+    """[t b] -> [message text]: gibt sicher genau diese Nachricht aus."""
+    tb = obj("t b", x=x, y=y)
+    m = box("message", text, 2, 1, [""], (x, y + 26, 7 * len(text) + 20, 22))
+    wire(tb, m)
+    return tb, m
+
+
 def wire(src, dst, so=0, di=0):
     lines.append({"patchline": {"source": [src, so], "destination": [dst, di]}})
 
@@ -105,7 +113,7 @@ status = box("comment", "Startet …", 1, 0, rect=(20, 430, 586, 18), pres=(8, 1
              fontsize=10.0, varname="status")
 
 # ------------------------------------------------------------- Logik ----
-funnel = obj("t a", 1, 1, 20, 170, varname="fsf_in")
+funnel = obj("deferlow", 1, 1, 20, 170, varname="fsf_in")
 node = obj("node.script fsf_node.js @autostart 1 @watch 0", 1, 2, 20, 200, outtypes=["", ""], varname="fsf_node")
 route = obj("route res status loaded insert ready", 2, 6, 20, 240, varname="fsf_route")
 
@@ -114,20 +122,24 @@ t_srch = obj("t b", x=290, y=70)
 p_lic = obj("prepend license", x=370, y=80)
 p_kind = obj("prepend kind", x=480, y=80)
 p_sel = obj("prepend select", x=20, y=420)
-t_insert = obj("t insert", x=480, y=410)
-t_prev = obj("t prev", x=570, y=410)
-t_next = obj("t next", x=620, y=410)
+t_insert, m_insert = msgbox("insert", x=480, y=410)
+t_prev, m_prev = msgbox("prev", x=570, y=410)
+t_next, m_next = msgbox("next", x=620, y=410)
+t_go, m_go = msgbox("go", x=360, y=110)
+p_key = obj("prepend key", x=160, y=110)
 
 wire(query, p_search)
 wire(b_search, t_srch)
 wire(t_srch, query)
+wire(t_srch, t_go)
+wire(query, p_key, 1)
 wire(m_lic, p_lic)
 wire(m_kind, p_kind)
 wire(results, p_sel)
 wire(b_insert, t_insert)
 wire(b_prev, t_prev)
 wire(b_next, t_next)
-for src in (p_search, p_lic, p_kind, p_sel, t_insert, t_prev, t_next):
+for src in (p_search, p_lic, p_kind, p_sel, m_insert, m_prev, m_next, m_go, p_key):
     wire(src, funnel)
 wire(funnel, node)
 
@@ -140,14 +152,12 @@ wire(route, p_set, 1)
 wire(p_set, status)
 
 # Datei geladen -> stoppen, in Buffer laden, automatisch vorhören
-t_load = obj("t a stop", 1, 2, x=300, y=480)
 p_repl = obj("prepend replace", x=300, y=510)
 buf = obj("buffer~ ---fsf_buf", 1, 2, x=300, y=540, outtypes=["float", "bang"])
-t_start = obj("t start", x=480, y=540)
-t_stop = obj("t stop", x=560, y=540)
-wire(route, t_load, 2)
-wire(t_load, p_repl, 0)
-wire(t_load, t_stop, 1)
+t_start, m_start = msgbox("start", x=480, y=520)
+t_stop, m_stop = msgbox("stop", x=560, y=520)
+wire(route, p_repl, 2)
+wire(route, t_stop, 2)
 wire(p_repl, buf)
 wire(buf, t_start, 1)
 wire(b_play, t_start)
@@ -162,8 +172,8 @@ wire(strip, t_start, 0)
 
 # Audio
 play = obj("play~ ---fsf_buf 2", 2, 3, x=480, y=580, outtypes=["signal", "signal", "bang"])
-wire(t_start, play)
-wire(t_stop, play)
+wire(m_start, play)
+wire(m_stop, play)
 dbtoa = obj("dbtoa", x=620, y=580)
 gl = obj("*~ 0.5", 2, 1, x=480, y=620, outtypes=["signal"])
 gr = obj("*~ 0.5", 2, 1, x=540, y=620, outtypes=["signal"])
@@ -187,9 +197,9 @@ wire(p_ins, js)
 wire(t_target, p_tgt)
 wire(p_tgt, js)
 wire(js, status)
-t_ready = obj("t node_ready", x=150, y=480)
+t_ready, m_ready = msgbox("node_ready", x=150, y=440)
 wire(route, t_ready, 4)
-wire(t_ready, js)
+wire(m_ready, js)
 
 patcher = {
     "patcher": {
