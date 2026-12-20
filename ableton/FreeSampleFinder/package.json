@@ -1,0 +1,8 @@
+{
+  "name": "free-sample-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node for Max part of the Free Sample Finder Max for Live device",
+  "type": "commonjs",
+  "license": "MIT"
+}
