@@ -284,7 +284,7 @@ function direct(t){ // -> Zustand
   s.strobe=((beat*2)%2>=1&&(beat*2)%1<.3)?1:0;
   const ride=(rx,ry,rz,lx,ly,lz,fov)=>{s.mode=1;s.tx=t*SPD;const q=shake(t,.006);s.cam=V3(s.tx+rx,ry+q[0],rz);s.look=V3(s.tx+lx,ly+q[0]*.5+q[1],lz);s.fov=fov;};
   if(b<2){const u=b/2; // Leerer Bahnsteig, Roehren zuenden, Lichter naehern sich
-    s.on=-110+Math.floor(beat)*18+ (beat<1?-1e3:0);s.tx=mix(-175,-34,Math.pow(u,1.35));s.head=ss((u-.12)*3)*1.1;
+    s.on=-78+Math.floor(beat)*26;s.tx=mix(-175,-34,Math.pow(u,1.35));s.head=ss((u-.12)*3)*1.1;
     s.cam=V3(6-u*1.6,.75,3.55);s.look=V3(-20,1.05,1.2);s.fov=38;s.exp=1.15;s.party=.4;
   }else if(b<4){const u=(b-2)/2;s.tx=-34+(t-2*BAR)*35;const q=shake(t,.012*Math.exp(-Math.abs(s.tx-6)*.02)); // Durchfahrt
     s.cam=V3(5,1.35+q[0],5.6);const p=ss((u-.02)*3.2);s.look=V3(mix(-14,2.5,p),mix(1.1,1.35,p)+q[1],0);s.fov=mix(46,58,p);s.exp=1.1;
