@@ -61,6 +61,18 @@ inline juce::StringArray texte (const std::vector<const char*>& v) { juce::Strin
 
 struct Werkspreset { const char *name, *gruppe, *daten; };
 
+/** Text, den Oberfläche und Host gleichzeitig anfassen dürfen. */
+class Text
+{
+public:
+    Text() = default;
+    explicit Text (const String& s) : t (s) {}
+    String text() const { const juce::SpinLock::ScopedLockType l (schloss); return t; }
+    void operator= (String neu) { const juce::SpinLock::ScopedLockType l (schloss); std::swap (t, neu); }
+private:
+    mutable juce::SpinLock schloss; String t;
+};
+
 //==============================================================================
 class Maschine : public juce::AudioProcessor
 {
@@ -69,7 +81,7 @@ public:
 
     juce::UndoManager undo;
     juce::AudioProcessorValueTreeState zustand;
-    const String name; String presetName = T ("Grundstellung");
+    const String name; Text presetName { T ("Grundstellung") };
 
     const String getName() const override { return name; }
     bool hasEditor() const override { return true; }
@@ -82,16 +94,16 @@ public:
     //---- Zustand ----
     virtual void zusatzSchreiben (juce::ValueTree&) {}
     virtual void zusatzLesen (const juce::ValueTree&) {}
-    juce::ValueTree alles() { auto t = zustand.copyState(); t.setProperty ("preset", presetName, nullptr); if (auto z = t.getChildWithName ("ZUSATZ"); z.isValid()) t.removeChild (z, nullptr); juce::ValueTree z ("ZUSATZ"); zusatzSchreiben (z); t.appendChild (z, nullptr); return t; }
+    juce::ValueTree alles() { auto t = zustand.copyState(); t.setProperty ("preset", presetName.text(), nullptr); if (auto z = t.getChildWithName ("ZUSATZ"); z.isValid()) t.removeChild (z, nullptr); juce::ValueTree z ("ZUSATZ"); zusatzSchreiben (z); t.appendChild (z, nullptr); return t; }
     void einsetzen (const juce::ValueTree& t)
     {
         if (! t.hasType (zustand.state.getType())) return;
         auto c = t.createCopy(); const auto z = c.getChildWithName ("ZUSATZ"); if (z.isValid()) c.removeChild (z, nullptr);
-        zustand.replaceState (c); presetName = t.getProperty ("preset", presetName).toString(); zusatzLesen (z.isValid() ? z : juce::ValueTree ("ZUSATZ")); if (beiPreset) beiPreset();
+        zustand.replaceState (c); presetName = t.getProperty ("preset", presetName.text()).toString(); zusatzLesen (z.isValid() ? z : juce::ValueTree ("ZUSATZ")); gewechselt.sendChangeMessage();
     }
     void getStateInformation (juce::MemoryBlock& m) override
     {
-        auto t = alles(); t.setProperty ("skala", skala, nullptr); t.setProperty ("seite", abSeite, nullptr); if (andere.isValid()) { juce::ValueTree b ("ANDERE"); b.appendChild (andere.createCopy(), nullptr); t.appendChild (b, nullptr); }
+        auto t = alles(); t.setProperty ("skala", skala.load(), nullptr); t.setProperty ("seite", abSeite.load(), nullptr); if (const auto a = holeAndere(); a.isValid()) { juce::ValueTree b ("ANDERE"); b.appendChild (a, nullptr); t.appendChild (b, nullptr); }
         if (auto x = t.createXml()) copyXmlToBinary (*x, m);
     }
     void setStateInformation (const void* d, int n) override
@@ -100,7 +112,7 @@ public:
         {
             auto t = juce::ValueTree::fromXml (*x); if (! t.isValid()) return;
             skala = juce::jlimit (0.5f, 3.0f, (float) t.getProperty ("skala", 1.0f)); abSeite = (int) t.getProperty ("seite", 0);
-            if (auto b = t.getChildWithName ("ANDERE"); b.isValid()) { andere = b.getChild (0).createCopy(); t.removeChild (b, nullptr); }
+            if (auto b = t.getChildWithName ("ANDERE"); b.isValid()) { setzeAndere (b.getChild (0).createCopy()); t.removeChild (b, nullptr); }
             einsetzen (t);
         }
     }
@@ -117,8 +129,8 @@ public:
         for (auto& t : juce::StringArray::fromTokens (daten, " ", ""))
             if (auto* p = zustand.getParameter (t.upToFirstOccurrenceOf ("=", false, false))) p->setValueNotifyingHost (p->convertTo0to1 (t.fromFirstOccurrenceOf ("=", false, false).getFloatValue())); else jassert (t.isEmpty());
     }
-    void waehleWerk (int i) { if (! juce::isPositiveAndBelow (i, werkZahl())) return; undo.beginNewTransaction(); werkLaden (i); presetName = werkName (i); if (beiPreset) beiPreset(); updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
-    int werkIndex() const { for (int i = 0; i < werkZahl(); ++i) if (werkName (i) == presetName) return i; return -1; }
+    void waehleWerk (int i) { if (! juce::isPositiveAndBelow (i, werkZahl())) return; undo.beginNewTransaction(); werkLaden (i); presetName = werkName (i); gewechselt.sendChangeMessage(); updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
+    int werkIndex() const { const auto n = presetName.text(); for (int i = 0; i < werkZahl(); ++i) if (werkName (i) == n) return i; return -1; }
 
     juce::File ordner() const
     {
@@ -132,17 +144,19 @@ public:
     juce::Array<juce::File> eigene() const { auto a = ordner().findChildFiles (juce::File::findFiles, false, "*.maschine"); a.sort(); return a; }
     bool sichere (const String& n)
     {
-        const auto o = ordner(); if (! o.createDirectory()) return false; presetName = n; auto t = alles(); if (auto x = t.createXml()) { const bool ok = x->writeTo (o.getChildFile (juce::File::createLegalFileName (n) + ".maschine")); if (beiPreset) beiPreset(); return ok; } return false;
+        const auto o = ordner(); if (! o.createDirectory()) return false; presetName = n; auto t = alles(); if (auto x = t.createXml()) { const bool ok = x->writeTo (o.getChildFile (juce::File::createLegalFileName (n) + ".maschine")); gewechselt.sendChangeMessage(); return ok; } return false;
     }
     void lade (const juce::File& f) { if (auto x = juce::parseXML (f)) { undo.beginNewTransaction(); auto t = juce::ValueTree::fromXml (*x); t.setProperty ("preset", f.getFileNameWithoutExtension(), nullptr); einsetzen (t); } }
 
     //---- A/B ----
-    void tausche() { auto jetzt = alles(); if (! andere.isValid()) andere = jetzt.createCopy(); auto neu = andere; andere = jetzt; abSeite = 1 - abSeite; einsetzen (neu); }
-    void kopiere() { andere = alles(); }
+    void tausche() { auto jetzt = alles(); const auto neu = holeAndere(); setzeAndere (jetzt); abSeite = 1 - abSeite.load(); if (neu.isValid()) einsetzen (neu); }
+    void kopiere() { setzeAndere (alles()); }
 
-    float skala = 1.0f; int abSeite = 0; std::function<void()> beiPreset;
+    std::atomic<float> skala { 1.0f }; std::atomic<int> abSeite { 0 }; juce::ChangeBroadcaster gewechselt;                  // meldet im Hauptfaden: Preset, Seite oder Zustand ist neu
 private:
-    juce::ValueTree andere;
+    juce::ValueTree holeAndere() const { const juce::ScopedLock l (andereSchloss); return andere.createCopy(); }
+    void setzeAndere (juce::ValueTree t) { const juce::ScopedLock l (andereSchloss); std::swap (andere, t); }
+    juce::ValueTree andere; juce::CriticalSection andereSchloss;
     JUCE_DECLARE_NON_COPYABLE (Maschine)
 };
 
@@ -173,7 +187,7 @@ private:
 };
 
 /** Gehäuse: Signalband mit Name und Presets, Blech mit Schrauben, stufenlos skalierbar. */
-class Gehaeuse : public juce::AudioProcessorEditor, public juce::DragAndDropContainer
+class Gehaeuse : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::ChangeListener
 {
 public:
     static constexpr int kopf = 48;
@@ -188,10 +202,10 @@ public:
         rechts (copyB, 44); rechts (abB, 44, 12); rechts (redoB, 26, 2); rechts (undoB, 26, 12); rechts (saveB, 26); rechts (nextB, 26, 2); rechts (feld, 210, 2); rechts (prevB, 26);
         prevB.klick = [this] { blaettere (-1); }; nextB.klick = [this] { blaettere (1); }; undoB.klick = [this] { geraet.undo.undo(); }; redoB.klick = [this] { geraet.undo.redo(); };
         abB.klick = [this] { geraet.tausche(); zeigeSeite(); }; copyB.klick = [this] { geraet.kopiere(); }; saveB.klick = [this] { frageName(); }; feld.klick = [this] { menue(); };
-        geraet.beiPreset = [safe = juce::Component::SafePointer<Gehaeuse> (this)] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) { safe->feld.repaint(); safe->zeigeSeite(); safe->presetGewechselt(); } }); };
+        geraet.gewechselt.addChangeListener (this);
         zeigeSeite();
     }
-    ~Gehaeuse() override { geraet.beiPreset = nullptr; setLookAndFeel (nullptr); }
+    ~Gehaeuse() override { geraet.gewechselt.removeChangeListener (this); setLookAndFeel (nullptr); }
 
     /** Am Ende des Konstruktors der abgeleiteten Klasse aufrufen. */
     void fertig()
@@ -211,10 +225,12 @@ protected:
     struct Blatt : juce::Component { explicit Blatt (Gehaeuse& e) : g (e) { setOpaque (true); } void paint (Graphics& c) override { g.zeichneBlatt (c); } Gehaeuse& g; } blatt;
 
 private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { feld.repaint(); zeigeSeite(); presetGewechselt(); }
+
     struct Feld : juce::Component
     {
         explicit Feld (Gehaeuse& e) : g (e) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-        void paint (Graphics& c) override { const auto r = getLocalBounds().toFloat().reduced (1); c.setColour (farbe::schwarz); c.fillRoundedRectangle (r, 3); c.setColour (farbe::licht); c.setFont (schrift (16, halbfett)); c.drawFittedText (g.geraet.presetName, getLocalBounds().reduced (10, 0), juce::Justification::centred, 1, 0.7f); }
+        void paint (Graphics& c) override { const auto r = getLocalBounds().toFloat().reduced (1); c.setColour (farbe::schwarz); c.fillRoundedRectangle (r, 3); c.setColour (farbe::licht); c.setFont (schrift (16, halbfett)); c.drawFittedText (g.geraet.presetName.text(), getLocalBounds().reduced (10, 0), juce::Justification::centred, 1, 0.7f); }
         void mouseDown (const juce::MouseEvent&) override { if (klick) klick(); }
         std::function<void()> klick; Gehaeuse& g;
     };
@@ -223,7 +239,7 @@ private:
     {
         NamensFeld (Gehaeuse& e) : g (e), ok (T ("Sichern")), weg (T ("Abbrechen"))
         {
-            addAndMakeVisible (t); addAndMakeVisible (ok); addAndMakeVisible (weg); t.setFont (schrift (17, mittel)); t.setText (g.geraet.presetName, false); t.selectAll();
+            addAndMakeVisible (t); addAndMakeVisible (ok); addAndMakeVisible (weg); t.setFont (schrift (17, mittel)); t.setText (g.geraet.presetName.text(), false); t.selectAll();
             auto s = [this] { const auto n = t.getText().trim(); if (n.isNotEmpty()) g.geraet.sichere (n); schliessen(); }; ok.klick = s; t.onReturnKey = s; weg.klick = [this] { schliessen(); }; t.onEscapeKey = [this] { schliessen(); };
         }
         void schliessen() { juce::MessageManager::callAsync ([s = juce::Component::SafePointer<Gehaeuse> (&g)] { if (s != nullptr) s->namensFeld.reset(); }); }
@@ -240,12 +256,12 @@ private:
     {
         juce::PopupMenu m; juce::StringArray gruppen; const int jetzt = geraet.werkIndex(); for (int i = 0; i < geraet.werkZahl(); ++i) gruppen.addIfNotAlreadyThere (geraet.werkGruppe (i));
         for (auto& gr : gruppen) { juce::PopupMenu s; bool drin = false; for (int i = 0; i < geraet.werkZahl(); ++i) if (geraet.werkGruppe (i) == gr) { s.addItem (i + 1, geraet.werkName (i), true, i == jetzt); drin |= i == jetzt; } if (gruppen.size() == 1) m = s; else m.addSubMenu (gr, s, true, nullptr, drin); }
-        const auto e = geraet.eigene(); juce::PopupMenu s; for (int i = 0; i < e.size(); ++i) s.addItem (10001 + i, e[i].getFileNameWithoutExtension(), true, e[i].getFileNameWithoutExtension() == geraet.presetName);
+        const auto e = geraet.eigene(); juce::PopupMenu s; for (int i = 0; i < e.size(); ++i) s.addItem (10001 + i, e[i].getFileNameWithoutExtension(), true, e[i].getFileNameWithoutExtension() == geraet.presetName.text());
         m.addSeparator(); m.addSubMenu (T ("Eigene Klänge"), s, ! e.isEmpty()); m.addItem (9001, T ("Sichern als ...")); m.addItem (9002, T ("Ordner öffnen")); m.addItem (9003, T ("Grundstellung"));
         m.setLookAndFeel (&look); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (feld).withMinimumWidth (230).withMaximumNumColumns (4), [safe = juce::Component::SafePointer<Gehaeuse> (this), e] (int r)
         {
             if (safe == nullptr || r == 0) return; auto& g = safe->geraet;
-            if (r > 10000) g.lade (e[r - 10001]); else if (r == 9001) safe->frageName(); else if (r == 9002) { g.ordner().createDirectory(); g.ordner().revealToUser(); } else if (r == 9003) { g.undo.beginNewTransaction(); g.grundstellung(); g.presetName = T ("Grundstellung"); g.zusatzLesen (juce::ValueTree ("ZUSATZ")); if (g.beiPreset) g.beiPreset(); } else g.waehleWerk (r - 1);
+            if (r > 10000) g.lade (e[r - 10001]); else if (r == 9001) safe->frageName(); else if (r == 9002) { g.ordner().createDirectory(); g.ordner().revealToUser(); } else if (r == 9003) { g.undo.beginNewTransaction(); g.grundstellung(); g.presetName = T ("Grundstellung"); g.zusatzLesen (juce::ValueTree ("ZUSATZ")); g.gewechselt.sendChangeMessage(); } else g.waehleWerk (r - 1);
         });
     }
     void zeichneBlatt (Graphics& g)

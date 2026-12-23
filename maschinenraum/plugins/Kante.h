@@ -31,12 +31,12 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& l) const override { const auto a = l.getMainOutputChannelSet(); return (a == juce::AudioChannelSet::mono() || a == juce::AudioChannelSet::stereo()) && l.getMainInputChannelSet() == a; }
     juce::AudioProcessorParameter* getBypassParameter() const override { return zustand.getParameter ("umgehen"); }
 
-    void prepareToPlay (double sr, int) override { fs = sr; neuBauen(); lufs.prepare (sr); teiler = juce::jmax (1, juce::roundToInt (sr / 400.0)); zaehler = 0; sammel = {}; }
+    void prepareToPlay (double sr, int) override { lufs.prepare (sr); teiler = juce::jmax (1, juce::roundToInt (sr / 400.0)); zaehler = 0; sammel = {}; neuBauen (sr); }
     void releaseResources() override {}
 
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
     {
-        juce::ScopedNoDenormals nd; const int n = b.getNumSamples(); if (n == 0) return; const Spur s (*this, b, true, 0); if (! s.da) return; einstellen(); if (loeschen.exchange (false)) lufs.reset();
+        juce::ScopedNoDenormals nd; const int n = b.getNumSamples(); if (n == 0 || kette == nullptr) return; const Spur s (*this, b, true, 0); if (! s.da) return; auto& [clip, grenze, trocken, vor, hp, v1, v2, w1, w2, ausgleich, um, eTrocken, eNass, fs, pos, latenz, os, filter, limDa] = *kette; einstellen (*kette); if (loeschen.exchange (false)) lufs.reset();
         const bool lim = W (kLimiter) > 0.5f, gl = W (kGleich) > 0.5f; const double kAus = 1 - std::exp (-1.0 / (0.4 * fs));
         for (int i = 0; i < n; ++i)
         {
@@ -65,24 +65,37 @@ public:
 
     enum { kEingang, kSchwelle, kForm, kKante, kBaender, kF1, kF2, kDrive1, kDrive2, kDrive3, kClip1, kClip2, kClip3, kSolo1, kSolo2, kSolo3, kOs, kFilter, kLimiter, kDecke, kZeit, kAusgang, kMix, kDelta, kGleich, kUmgehen };
     float W (int i) const { return p[(size_t) i]->load (std::memory_order_relaxed); }
-    mr::ScopeRing<Punkt, 13> ring; std::atomic<float> momentan { -144 }, kurz { -144 }, gesamt { -144 }, spitze { -144 }, abgleichDb { 0 }; std::atomic<bool> loeschen { false }; double rate() const { return fs / teiler; }
+    mr::ScopeRing<Punkt, 13> ring; std::atomic<float> momentan { -144 }, kurz { -144 }, gesamt { -144 }, spitze { -144 }, abgleichDb { 0 }; std::atomic<bool> loeschen { false }; double rate() const { return rate_.load() / teiler; }
 
 private:
     using D2 = mr::D2;
     static constexpr const char* ids[] = { "eingang", "schwelle", "form", "kante", "baender", "f1", "f2", "drive1", "drive2", "drive3", "clip1", "clip2", "clip3", "solo1", "solo2", "solo3", "os", "filter", "limiter", "decke", "zeit", "ausgang", "mix", "delta", "gleich", "umgehen" };
-    void parameterChanged (const String&, float) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override { const juce::ScopedLock l (getCallbackLock()); if (fs > 0 && ((int) W (kOs) != osAlt || (int) W (kFilter) != filterAlt || (W (kLimiter) > 0.5f) != limDa)) neuBauen(); }
-    void neuBauen()
+    /** Alles, was zu einer Abtastrate und Überabtastung gehört. Wird fertig gebaut und dann in einem Zug getauscht. */
+    struct Kette
     {
-        osAlt = (int) W (kOs); filterAlt = (int) W (kFilter); limDa = W (kLimiter) > 0.5f; clip.prepare (fs, osAlt, filterAlt == 1); grenze.prepare (fs, 2.0); latenz = clip.latencySamples() + (limDa ? grenze.latencySamples() : 0); trocken.assign ((size_t) latenz + 1, {}); pos = 0; vor = mr::design::shelf (false, 1500, 0.7071, 4, fs); hp = mr::design::highpass (38, 0.5, fs); for (auto* f : { &v1, &v2, &w1, &w2 }) f->reset(); eTrocken = eNass = 0;
-        ausgleich.prepare (fs, 120); ausgleich.snap (1); um.prepare (fs, 8); um.snap (W (kUmgehen) > 0.5f ? 1 : 0); setLatencySamples (latenz);
+        mr::MultibandClipper clip; mr::TruePeakLimiter grenze; std::vector<D2> trocken; mr::BiquadCoefs vor, hp; mr::BiquadState<D2> v1, v2, w1, w2; mr::Smoother ausgleich, um; double eTrocken = 0, eNass = 0, fs = 48000; int pos = 0, latenz = 0, os = 0, filter = 0; bool limDa = true;
+        Kette (double sr, int stufen, int bauart, bool lim) : vor (mr::design::shelf (false, 1500, 0.7071, 4, sr)), hp (mr::design::highpass (38, 0.5, sr)), fs (sr), os (stufen), filter (bauart), limDa (lim)
+        { clip.prepare (sr, stufen, bauart == 1); grenze.prepare (sr, 2.0); latenz = clip.latencySamples() + (lim ? grenze.latencySamples() : 0); trocken.assign ((size_t) latenz + 1, {}); ausgleich.prepare (sr, 120); ausgleich.snap (1); um.prepare (sr, 8); }
+    };
+    void parameterChanged (const String&, float) override { triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override
+    {
+        if (rate_.load() <= 0) return; { const juce::ScopedLock l (getCallbackLock()); if (kette != nullptr && kette->os == (int) W (kOs) && kette->filter == (int) W (kFilter) && kette->limDa == (W (kLimiter) > 0.5f)) return; } neuBauen (0);
     }
-    void einstellen()
+    /** Neue Kette bauen und einhängen. Hauptfaden (Überabtastung gewechselt, sr = 0) und Host (prepareToPlay) dürfen gleichzeitig kommen:
+        Gebaut wird ohne Sperre, eingehängt nur, was jünger ist als die laufende Kette. Keine Sperre liegt in einer anderen. */
+    void neuBauen (double sr)
+    {
+        if (sr > 0) rate_ = sr; const int nummer = ++auftrag; auto k = std::make_unique<Kette> (rate_.load(), (int) W (kOs), (int) W (kFilter), W (kLimiter) > 0.5f); k->um.snap (W (kUmgehen) > 0.5f ? 1 : 0);
+        { const juce::ScopedLock l (getCallbackLock()); if (nummer < eingehaengt) return; eingehaengt = nummer; latenzJetzt = k->latenz; std::swap (kette, k); }
+        for (int v = -1; v != latenzJetzt.load();) { v = latenzJetzt.load(); setLatencySamples (v); }
+    }
+    void einstellen (Kette& k)
     {
         mr::ClipperParams c; c.inputDb = W (kEingang); c.thresholdDb = W (kSchwelle); c.outputDb = W (kAusgang); c.mix = W (kMix); c.shapeAmount = W (kKante); c.shape = (mr::ClipShape) juce::jlimit (0, 4, (int) W (kForm)); c.multiband = W (kBaender) > 0.5f; c.delta = W (kDelta) > 0.5f; c.f1 = W (kF1); c.f2 = W (kF2);
-        for (int i = 0; i < 3; ++i) { c.bandDriveDb[(size_t) i] = W (kDrive1 + i); c.bandClip[(size_t) i] = W (kClip1 + i) > 0.5f; c.bandSolo[(size_t) i] = W (kSolo1 + i) > 0.5f; } clip.setParams (c); grenze.set (W (kDecke), W (kZeit)); um.set (W (kUmgehen) > 0.5f ? 1 : 0);
+        for (int i = 0; i < 3; ++i) { c.bandDriveDb[(size_t) i] = W (kDrive1 + i); c.bandClip[(size_t) i] = W (kClip1 + i) > 0.5f; c.bandSolo[(size_t) i] = W (kSolo1 + i) > 0.5f; } k.clip.setParams (c); k.grenze.set (W (kDecke), W (kZeit)); k.um.set (W (kUmgehen) > 0.5f ? 1 : 0);
     }
-    std::vector<std::atomic<float>*> p; double fs = 48000; mr::MultibandClipper clip; mr::TruePeakLimiter grenze; mr::LoudnessMeter lufs; std::vector<D2> trocken { D2 {} }; int pos = 0, latenz = 0, teiler = 120, zaehler = 0, osAlt = -1, filterAlt = -1; bool limDa = true; Punkt sammel; mr::Smoother ausgleich, um; mr::BiquadCoefs vor, hp; mr::BiquadState<D2> v1, v2, w1, w2; double eTrocken = 0, eNass = 0;
+    std::vector<std::atomic<float>*> p; std::unique_ptr<Kette> kette; std::atomic<int> auftrag { 0 }, latenzJetzt { 0 }; int eingehaengt = 0; std::atomic<double> rate_ { 0 }; mr::LoudnessMeter lufs; int teiler = 120, zaehler = 0; Punkt sammel;
 };
 
 //==============================================================================

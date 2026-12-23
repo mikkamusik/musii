@@ -90,5 +90,5 @@ jobs:
         shell: bash
         run: |
           curl -fsSL -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
-          unzip -q pv.zip -d pv
+          7z x -y -opv pv.zip > /dev/null
           for f in "MUSII Maschinenraum/VST3/"*.vst3; do echo "== $f"; ./pv/pluginval.exe --strictness-level 8 --validate-in-process --skip-gui-tests --validate "$(cygpath -w "$PWD/$f")" > log.txt 2>&1 || { tail -40 log.txt; exit 1; }; tail -1 log.txt; done

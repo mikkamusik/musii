@@ -76,7 +76,7 @@ namespace sy
     inline const std::vector<const char*>& sourceNames()
     {
         static const std::vector<const char*> n { "-", "Hülle 1", "Hülle 2", "Hülle 3", "Hülle 4", "LFO 1", "LFO 2", "LFO 3", "LFO 4",
-            "Makro 1", "Makro 2", "Makro 3", "Makro 4", "Makro 5", "Makro 6", "Makro 7", "Makro 8", "Anschlag", "Tonhöhe", "Zufall", "Modrad", "Druck" };
+            "Makro 1", "Makro 2", "Makro 3", "Makro 4", "Makro 5", "Makro 6", "Makro 7", "Makro 8", "Anschlag", "Taste", "Zufall", "Modrad", "Druck" };
         return n;
     }
     enum Source { sNone, sEnv1, sLfo1 = 5, sMacro1 = 9, sVel = 17, sKey, sRandom, sWheel, sPressure, numSources };

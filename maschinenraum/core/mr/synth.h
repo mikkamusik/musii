@@ -148,9 +148,10 @@ public:
             auto withBase = std::make_shared<AudioData> (*a); if (withBase->baseHz <= 0) withBase->baseHz = m->baseHz;
             u.audio = withBase; u.model = m;
         }
-        loadSources();
+        if (const auto l = loaded[(size_t) oscIndex]; l.engine >= 0) loadSource (oscIndex, l.engine, l.source);
     }
     std::shared_ptr<const AudioData> userAudio (int i) const { return user[(size_t) i].audio; }
+    std::shared_ptr<const PartialModel> userModel (int i) const { return user[(size_t) i].model; }
 
     void setDrawnLfo (int i, const std::vector<CurveNode>& nodes)
     {
@@ -175,6 +176,7 @@ public:
                 {
                     if (! v->active) continue;
                     v->root = note; v->target = note + v->interval; v->held = true;
+                    if (legatoMode && ! legato) v->glide = v->target;               // Legato gleitet nur zwischen gebundenen Tönen
                     if (! legato || ! legatoMode) { v->vel = velocity; v->retrigger (*this, legato); }
                 }
                 lastNote = note;
@@ -309,7 +311,7 @@ private:
         else { v->join = false; v->last = v->offset = {}; }
         v->active = v->held = true; v->root = root; v->interval = interval; v->target = root + interval; v->vel = velocity; v->age = ++clock;
         v->rng.reseed (clock * 31 + (uint64_t) root * 7 + (uint64_t) interval); v->rnd = (float) v->rng.bi(); v->drift = v->driftTarget = v->rng.bi(); v->driftCount = 0;
-        v->glide = real[(size_t) sy::glob (sy::gGlide)] > 0.5f && from >= 0 ? from + interval : root + interval;
+        v->glide = real[(size_t) sy::glob (sy::gGlide)] > 0.5f && real[(size_t) sy::glob (sy::gVoices)] < 1.5f && from >= 0 ? from + interval : root + interval;
         for (auto& e : v->env) { e = {}; e.start (false); }
         for (auto& l : v->lfo) { l = {}; l.held = v->rng.bi(); l.next = v->rng.bi(); }
         for (auto& o : v->osc) { o.fresh = true; o.gl = o.gr = 0; }

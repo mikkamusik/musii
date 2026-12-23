@@ -35,6 +35,9 @@ inline juce::Font schrift (float h, Schnitt s = halbfett)
     return juce::Font (juce::FontOptions (satz.t[s]).withHeight (h));
 }
 
+/** Großbuchstaben samt Umlauten, unabhängig von der Spracheinstellung des Systems. */
+inline String gross (const String& s) { return s.toUpperCase().replace (T ("ä"), T ("Ä")).replace (T ("ö"), T ("Ö")).replace (T ("ü"), T ("Ü")); }
+
 //==============================================================================
 /** Vertieftes, dunkles Messglas. */
 inline void zeichneGlas (Graphics& g, Rectangle<float> r, float rund = 5.0f)

@@ -1,5 +1,5 @@
 // Prüfstand: füttert jede Maschine mit Testmusik, misst sie und fotografiert die Oberfläche.
-// Aufruf: Pruefstand <Ausgabeordner> [NAME ...] [--nur-messen] [--skala=1.5]
+// Aufruf: Pruefstand <Ausgabeordner> [NAME ...] [--nur-messen] [--nur-bilder] [--nur-faeden=Sekunden] [--skala=1.5]
 #include <iostream>
 #include <map>
 #include <set>
@@ -106,27 +106,28 @@ static void allgemein (const String& name, const std::function<std::unique_ptr<u
     for (double sr : { 44100.0, 48000.0, 96000.0 }) for (int bl : { 17, 128, 1024 }) { Lauf l (*c, sr, bl); for (int k = 0; k < 3; ++k) { for (auto* p : c->getParameters()) if (z.nextFloat() < 0.5f) p->setValueNotifyingHost (z.nextFloat()); if (++runde % 2) l.midi.addEvent (juce::MidiMessage::noteOn (1, 40 + runde, 0.8f), 3); l.rechne (0.12); pumpen (2); } kaputt |= l.kaputt; spitze = juce::jmax (spitze, l.spitze); c->releaseResources(); }
     pruefe (! kaputt, name + ": 27 Zufallseinstellungen bei 44,1/48/96 kHz ohne NaN, Spitze " + String (juce::Decibels::gainToDecibels (spitze), 1) + " dB");
     // Werksklaenge
-    auto d = machen(); int leer = 0; if (d->werkZahl() > 0) { std::set<String> namen; for (int i = 0; i < d->werkZahl(); ++i) { d->waehleWerk (i); namen.insert (d->werkName (i)); if (d->presetName != d->werkName (i)) ++leer; } pruefe (leer == 0 && (int) namen.size() == d->werkZahl(), name + ": " + String (d->werkZahl()) + " Werksklaenge ladbar, Namen eindeutig"); }
+    auto d = machen(); int leer = 0; if (d->werkZahl() > 0) { std::set<String> namen; for (int i = 0; i < d->werkZahl(); ++i) { d->waehleWerk (i); namen.insert (d->werkName (i)); if (d->presetName.text() != d->werkName (i)) ++leer; } pruefe (leer == 0 && (int) namen.size() == d->werkZahl(), name + ": " + String (d->werkZahl()) + " Werksklaenge ladbar, Namen eindeutig"); }
 }
 
 static void foto (const String& name, ui::Maschine& m, const juce::File& ordner, float skala, const String& zusatz, Lauf& l, std::function<void (juce::Component&)> vorher = {})
 {
     m.skala = 1; std::unique_ptr<juce::AudioProcessorEditor> e (m.createEditorAndMakeActive()); e->setTopLeftPosition (0, 0); e->addToDesktop (juce::ComponentPeer::windowHasTitleBar); e->setVisible (true); pumpen (150); if (vorher) vorher (*e);
     for (int i = 0; i < 28; ++i) { l.rechne (0.06); pumpen (30); }
-    auto bild = e->createComponentSnapshot (e->getLocalBounds(), true, skala); const auto f = ordner.getChildFile (name + zusatz + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (bild, o); std::cout << "  Bild " << f.getFullPathName() << " " << bild.getWidth() << "x" << bild.getHeight() << std::endl;
+    auto bild = e->createComponentSnapshot (e->getLocalBounds(), true, skala); const auto f = ordner.getChildFile (name + zusatz + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (bild, o); std::cout << "  Bild " << f.getFullPathName() << " " << bild.getWidth() << "x" << bild.getHeight() << std::endl; m.editorBeingDeleted (e.get());
 }
 
 #include "Messungen.h"
+#include "Faeden.h"
 
 int main (int argc, char** argv)
 {
-    juce::ScopedJuceInitialiser_GUI init; juce::StringArray namen; juce::File ordner = juce::File::getCurrentWorkingDirectory(); bool messen = true, bilder = true; float skala = 1;
-    for (int i = 1; i < argc; ++i) { const String a (argv[i]); if (a == "--nur-messen") bilder = false; else if (a == "--nur-bilder") messen = false; else if (a.startsWith ("--skala=")) skala = a.fromFirstOccurrenceOf ("=", false, false).getFloatValue(); else if (i == 1) ordner = juce::File::getCurrentWorkingDirectory().getChildFile (a); else namen.add (a); }
+    juce::ScopedJuceInitialiser_GUI init; juce::StringArray namen; juce::File ordner = juce::File::getCurrentWorkingDirectory(); bool messen = true, bilder = true, proben = true; double dauer = 3; float skala = 1;
+    for (int i = 1; i < argc; ++i) { const String a (argv[i]); if (a == "--nur-messen") bilder = false; else if (a == "--nur-bilder") messen = proben = false; else if (a.startsWith ("--nur-faeden")) { messen = bilder = false; if (a.contains ("=")) dauer = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue(); } else if (a.startsWith ("--skala=")) skala = a.fromFirstOccurrenceOf ("=", false, false).getFloatValue(); else if (i == 1) ordner = juce::File::getCurrentWorkingDirectory().getChildFile (a); else namen.add (a); }
     ordner.createDirectory();
     for (auto& [name, machen] : geraete())
     {
         if (! namen.isEmpty() && ! namen.contains (name)) continue; std::cout << "== " << name << std::endl;
-        if (messen) { allgemein (name, machen); messungen (name, machen); }
+        if (messen) { allgemein (name, machen); messungen (name, machen); } if (proben) faeden (name, machen, dauer);
         if (bilder) bilderVon (name, machen, ordner, skala);
     }
     std::cout << "== " << fehler << " Fehler" << std::endl; return fehler ? 1 : 0;
