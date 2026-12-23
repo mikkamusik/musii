@@ -1,0 +1,94 @@
+name: Maschinenraum (Plugins)
+
+# Baut die MUSII-Plugins für Mac (Intel und Apple Silicon in einer Datei) und Windows,
+# prüft sie mit pluginval und auval und legt fertige Pakete als Artefakte ab.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['maschinenraum/**', '.github/workflows/maschinenraum.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maschinenraum-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac bauen und prüfen
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: juce-framework/JUCE, ref: 9.0.7, path: juce }
+      - name: Klangkern prüfen (Apple Silicon und Intel)
+        run: bash maschinenraum/paket/kern-pruefen.sh
+      - name: Bauen
+        run: |
+          cmake -S maschinenraum -B bau -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DMR_JUCE="$PWD/juce" -DMR_PRUEFSTAND=ON
+          cmake --build bau 2>&1 | grep -vE "^\[[0-9]+/[0-9]+\] (Building|Creating|Generating|Linking)" || true
+          cmake --build bau
+      - name: Paket packen
+        run: bash maschinenraum/paket/mac-paket.sh bau
+      - uses: actions/upload-artifact@v4
+        with: { name: MUSII-Maschinenraum-Mac, path: MUSII-Maschinenraum-Mac.zip, compression-level: 0 }
+      - name: Prüfstand mit Bildschirmfotos
+        run: |
+          mkdir -p bilder
+          P=$(find bau/Pruefstand_artefacts -type f -name Pruefstand | head -1)
+          "$P" "$PWD/bilder" 2>&1 | grep -v "^JUCE v" | tee bilder/apple-silicon.txt
+          arch -x86_64 "$P" "$PWD/bilder" --nur-messen 2>&1 | grep -v "^JUCE v" | tee bilder/intel.txt
+          ! grep -h FEHL bilder/*.txt
+      - name: pluginval und auval
+        if: always()
+        run: bash maschinenraum/paket/mac-pruefen.sh berichte
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Pruefberichte-Mac, path: "bilder\nberichte", if-no-files-found: ignore }
+
+  intel:
+    name: Auf echtem Intel-Mac prüfen
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: MUSII-Maschinenraum-Mac }
+      - name: Installieren wie auf deinem Mac, dann pluginval und auval
+        run: |
+          ditto -x -k MUSII-Maschinenraum-Mac.zip .
+          bash "MUSII Maschinenraum/Installieren.command" --ohne-pause
+          bash maschinenraum/paket/mac-pruefen.sh berichte
+
+  windows:
+    name: Windows bauen und prüfen
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: juce-framework/JUCE, ref: 9.0.7, path: juce }
+      - name: Bauen
+        shell: bash
+        run: |
+          cmake -S maschinenraum -B bau -G "Visual Studio 17 2022" -A x64 -DMR_JUCE="$PWD/juce"
+          cmake --build bau --config Release --parallel -- -v:minimal -nologo
+      - name: Packen
+        shell: bash
+        run: |
+          mkdir -p "MUSII Maschinenraum/VST3"
+          find bau -type d -name "*.vst3" -path "*Release*" -exec cp -R {} "MUSII Maschinenraum/VST3/" \;
+          cp maschinenraum/paket/LIESMICH-Windows.txt "MUSII Maschinenraum/LIESMICH.txt"
+          ls "MUSII Maschinenraum/VST3"
+      - uses: actions/upload-artifact@v4
+        with: { name: MUSII-Maschinenraum-Windows, path: "MUSII Maschinenraum" }
+      - name: pluginval
+        shell: bash
+        run: |
+          curl -fsSL -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          unzip -q pv.zip -d pv
+          for f in "MUSII Maschinenraum/VST3/"*.vst3; do echo "== $f"; ./pv/pluginval.exe --strictness-level 8 --validate-in-process --skip-gui-tests --validate "$(cygpath -w "$PWD/$f")" > log.txt 2>&1 || { tail -40 log.txt; exit 1; }; tail -1 log.txt; done

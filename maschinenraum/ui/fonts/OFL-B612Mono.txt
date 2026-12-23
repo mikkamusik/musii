@@ -1,3 +1,5 @@
+Hinweis: "Maschinen Zahl" ist eine veraenderte Fassung von B612 Mono (Punkt, Komma, Doppelpunkt und Leerzeichen schmaler, neuer Name). Es gilt dieselbe Lizenz:
+
 Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612Mono-Italic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612Mono-Bold.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612Mono-BoldItalic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

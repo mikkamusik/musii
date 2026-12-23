@@ -1,0 +1,26 @@
+MUSII MASCHINENRAUM für Mac
+===========================
+
+Läuft ab macOS 11, auf Intel-Macs und auf Apple Silicon. VST3 und Audio Unit.
+
+INSTALLIEREN
+1. Schließe Ableton Live.
+2. Doppelklicke "Installieren.command".
+   Sagt der Mac, dass er die Datei nicht prüfen kann, dann so:
+   Öffne das Programm Terminal, tippe  bash  und ein Leerzeichen, zieh die Datei
+   "Installieren.command" in das Terminal-Fenster und drücke Enter.
+3. Öffne Live > Einstellungen > Plug-Ins, schalte Audio Units oder VST3 ein und klicke "Neu scannen".
+4. Im Browser unter Plug-Ins > MUSII findest du die Maschinen.
+
+Warum der Hinweis kommt: Die Plugins sind nicht bei Apple notarisiert, das braucht ein kostenpflichtiges
+Entwicklerkonto. Der Installer nimmt die Sperre nur von diesen Plugins, sonst ändert er nichts.
+
+ENTFERNEN
+Lösche die Dateien "MUSII ..." in diesen beiden Ordnern deines Benutzerordners:
+  Library/Audio/Plug-Ins/VST3
+  Library/Audio/Plug-Ins/Components
+
+EIGENE KLÄNGE liegen in Library/Application Support/MUSII/Maschinenraum.
+
+Der Quelltext liegt in deinem Repository im Ordner "maschinenraum". Gebaut mit JUCE 9 (AGPLv3).
+Schriften: Barlow, B612 Mono (SIL Open Font License).

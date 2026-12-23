@@ -1,0 +1,9 @@
+MUSII MASCHINENRAUM für Windows (64 Bit, VST3)
+==============================================
+
+1. Schließe Ableton Live.
+2. Kopiere alle Ordner aus "VST3" nach  C:\Program Files\Common Files\VST3
+3. Öffne Live > Einstellungen > Plug-Ins, schalte VST3 ein und klicke "Neu scannen".
+
+Der Quelltext liegt in deinem Repository im Ordner "maschinenraum". Gebaut mit JUCE 9 (AGPLv3).
+Schriften: Barlow, B612 Mono (SIL Open Font License).

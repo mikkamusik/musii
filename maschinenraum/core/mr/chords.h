@@ -42,6 +42,14 @@ struct ChordResult
     bool same (const ChordResult& o) const { return valid == o.valid && root == o.root && type == o.type && bass == o.bass; }
 };
 
+/** Wie gut ein Akkord zu den Tonklassen c passt. */
+inline double chordScore (const std::array<double, 12>& c, double total, int root, int type, int bassClass)
+{
+    const auto& ty = chordTypes()[(size_t) type]; double in = 0.0, weakest = 1.0;
+    for (int x : ty.tones) { const double v = c[(size_t) ((root + x) % 12)]; in += v; weakest = std::min (weakest, v); }
+    return in / total * 0.62 + (in / (double) ty.tones.size()) * 0.30 + weakest * 0.20 + ty.bias + (root == bassClass ? 0.055 : 0.0);
+}
+
 /** Bestimmt aus gewichteten Tonklassen den passendsten Akkord. */
 inline ChordResult matchChord (const std::array<double, 12>& weight, int bassClass)
 {
@@ -58,11 +66,7 @@ inline ChordResult matchChord (const std::array<double, 12>& weight, int bassCla
     for (int r = 0; r < 12; ++r)
         for (int t = 0; t < (int) types.size(); ++t)
         {
-            double in = 0.0, weakest = 1.0;
-            for (int x : types[(size_t) t].tones) { const double v = c[(size_t) ((r + x) % 12)]; in += v; weakest = std::min (weakest, v); }
-            const double n = (double) types[(size_t) t].tones.size();
-            double s = in / total * 0.62 + (in / n) * 0.30 + weakest * 0.20 + types[(size_t) t].bias;
-            if (r == bassClass) s += 0.055;
+            const double s = chordScore (c, total, r, t, bassClass);
             if (s > best.score) { best.score = s; best.root = r; best.type = t; }
         }
     best.bass = bassClass;
@@ -214,8 +218,15 @@ private:
     void settle (const ChordResult& r)
     {
         current.chroma = r.chroma;
-        if (! r.valid) { if (++silence > 14) { current.valid = false; pendingCount = 0; } return; }
+        int klassen = 0; for (float x : r.chroma) klassen += x > 0.15f;
+        if (! r.valid || klassen < 3) { if (++silence > 14) { current.valid = false; pendingCount = 0; } return; }
         silence = 0;
+        if (current.valid && (r.root != current.root || r.type != current.type))
+        {   // Der laufende Akkord bleibt stehen, bis ein anderer deutlich besser passt
+            std::array<double, 12> c {}; double total = 1.0e-9;
+            for (size_t i = 0; i < 12; ++i) { c[i] = r.chroma[i]; total += c[i]; }
+            if (r.score < chordScore (c, total, current.root, current.type, r.bass) + 0.04) { pendingCount = 0; return; }
+        }
         if (r.same (pending)) ++pendingCount; else { pending = r; pendingCount = 1; }
         if (pendingCount >= 3 && ! r.same (current))
         {
