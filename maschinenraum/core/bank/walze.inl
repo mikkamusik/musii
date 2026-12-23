@@ -1,0 +1,9 @@
+// Vorschauklänge der WALZE
+{ "Förderband", "Bass", "o1_stellung=0.667 o1_pegel=0.7 o2_stellung=1 o2_okt=-1 o2_pegel=0.62 f1_typ=9 f1_freq=170 f1_reso=0.28 f1_druck=9 f1_huelle=0.28 h1_a=1 h1_d=300 h1_s=0.1 h1_r=50 h2_d=130 h2_k=0.7 g_modus=2 g_glide=45 b_breite=0.5 b_mono=150 vel>f1_huelle:0.15" },
+{ "Unterwerk", "Bass", "o1_stellung=0.03 h1_a=1.5 h1_d=600 h1_s=0.75 h1_r=60 v_typ=1 v_menge=0.28 v_mix=0.45 g_modus=2 g_glide=45 b_breite=0 b_mono=500" },
+{ "Kettenzug", "Bass", "o1_stellung=0.667 f1_typ=11 f1_freq=210 f1_reso=0.8 f1_druck=6 f1_huelle=0.36 h1_a=1 h1_d=520 h1_s=0.35 h1_r=35 h2_d=190 h2_k=0.75 g_modus=2 g_glide=60 v_typ=5 v_menge=0.42 v_klang=0.62 v_mix=0.7 vel>f1_huelle:0.2" },
+{ "Rost", "Bass", "o1_stellung=0.667 o1_stimmen=2 o1_verst=0.42 o1_okt=-1 o2_stellung=0.667 o2_okt=-1 o2_fein=9 o2_pegel=0.75 f1_typ=2 f1_freq=480 f1_reso=0.22 f1_druck=12 h1_a=2 h1_d=500 h1_s=0.7 h1_r=70 v_typ=5 v_menge=0.35 v_mix=0.5 b_mono=130 g_modus=2 g_glide=50" },
+{ "Gummituch", "Bass", "o1_stellung=0.333 o2_stellung=0 o2_okt=-1 f1_typ=10 f1_freq=260 f1_reso=0.55 f1_huelle=0.22 h1_a=1 h1_d=240 h1_s=0 h1_r=60 h2_d=90 h2_k=0.8 g_modus=2 g_glide=35 vel>f1_huelle:0.1" },
+{ "Grubenlampe", "Bass", "o1_stellung=0 o1_okt=1 o1_pegel=0 o2_stellung=0 o2_okt=-1 o2_pegel=0.85 o2_zusatz=0.2 h3>o2_zusatz:0.45 h3_d=110 f1_freq=2400 h1_a=1 h1_d=420 h1_s=0.25 h1_r=60 v_menge=0.2 v_mix=0.6 g_modus=2 g_glide=40" },
+{ "Schlacke", "Bass", "o1_stellung=0.667 o1_okt=-1 o1_stimmen=3 o1_verst=0.3 o2_quelle=13 o2_stellung=0.35 o2_okt=-1 o2_pegel=0.5 f1_typ=1 f1_freq=750 f1_druck=18 f1_huelle=0.14 h1_a=1 h1_d=380 h1_s=0.3 h1_r=50 h2_d=120 v_typ=4 v_menge=0.5 v_klang=0.35 v_mix=0.65 b_mono=140 g_modus=2 g_glide=40" },
+{ "Kellerorgel", "Bass", "o1_quelle=9 o1_stellung=0.28 o1_okt=-1 f1_typ=0 f1_freq=1400 h1_a=1 h1_d=260 h1_s=0.35 h1_r=45 v_typ=1 v_menge=0.25 v_mix=0.5 h3>o1_stellung:0.2 h3_d=45 g_modus=2 g_glide=30" },
