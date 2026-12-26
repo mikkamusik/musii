@@ -2,7 +2,7 @@
 python3 build.py <ausgabe>  -> Ableton-Live-12-Projekt (Loops + .als) und Vorschau-Mix."""
 import copy, gzip, io, zipfile, xml.etree.ElementTree as ET
 from sounds import *
-BEAT = 60/BPM; PRJ = OUT+'/Minimal Dirt V2 Project'; SMP = PRJ+'/Samples/Imported'
+BEAT = 60/BPM; PRJ = OUT+'/Minimal Dirt V3 Project'; SMP = PRJ+'/Samples/Imported'
 os.makedirs(SMP, exist_ok=True); os.makedirs(PRJ+'/Ableton Project Info', exist_ok=True)
 class Loop:
     """Nahtloser Loop: Ausklaenge laufen am Ende in den Anfang."""
@@ -97,7 +97,7 @@ for nm, pat in (('A', BA), ('B', BA+[(s+32, *q) for s, *q in BB])):
 # Vocal: natuerliche Lage (G#2-H2), kurze Silben, Dub-Delay
 VA = [(2, 'down', 56, 1.8), (7, 'down', 56, .9), (8, 'down', 59, 2.4), (18, 'inn', 54, 1), (19, 'the', 54, 1), (20, 'dirt', 56, 2.6)]
 VB = VA+[(34, 'down', 56, 1.8), (39, 'down', 56, .9), (40, 'down', 61, 1.6), (43, 'down', 59, 1.6), (50, 'inn', 54, 1), (51, 'the', 54, 1), (52, 'dirt', 51, 3)]
-for nm, pat, bars in (('A', VA, 4), ('B', VB, 8)):
+for nm, pat, bars in (('A', VA, 8),):          # nur einmal je 8 Takte
     l = Loop(bars)
     for s, w, m, d in pat:
         y = tune(w, m, d*ST, 1., .6 if w == 'dirt' else 0.); l.add(np.tanh(1.8*hp(y, 130))/1.6, s)
@@ -107,6 +107,7 @@ def cut(a, b):
 l = Loop(8); [l.add(cut(a, b), s) for a, b, s in ((8.22, 9.28, 2), (9.48, 10.50, 34), (10.82, 12.0, 66))]
 l.x = l.x+dly(l.x, 3, .5, 6)*.3+rv(l.x, plate)*.14; L['Vox Talk'] = l
 l = Loop(8); l.add(cut(13.88, 14.72), 10); l.x = l.x+dly(l.x, 3, .55, 7)*.4+rv(l.x, plate)*.15; L['Vox Whisper'] = l
+l = Loop(8); l.add(cut(.14, 2.04), 0); l.x = l.x+dly(l.x, 3, .45, 5)*.25+rv(l.x, plate)*.10; L['Vox Satz'] = l   # ganzer Satz, ungeschnitten
 # Dub-Akkord, Atmo, Uebergaenge
 l = Loop(4); l.add(chord((56, 59, 63, 66)), 3); l.add(chord((56, 59, 63, 66)), 38, .6)
 l.x = ducked(l.x+dly(l.x, 3, .62, 9)*.6+rv(l.x, plate)*.35, .4, .05, .2); L['Dub Chord'] = l
@@ -118,7 +119,7 @@ l = Loop(4); t = np.arange(l.n)/SR; l.x = fade(hp(lp(rng.standard_normal((l.n, 2
 
 # Pegel je Loop (Peak dBFS)
 G = {'Kick': -9, 'Kick Fill': -9, 'Clap': -11.5, 'Hats': -15.5, 'Shaker': -19, 'Open Hat': -13.5, 'Ride': -19, 'Wood': -17, 'Conga': -12.5, 'Drum Fill': -10.5,
-     'Sub': -12.5, 'Bass': -11, 'Vox Hook': -11.5, 'Vox Talk': -10, 'Vox Whisper': -12, 'Dub Chord': -16.5, 'Vinyl': -32, 'Sweep Up': -18, 'Sweep Down': -19}
+     'Sub': -12.5, 'Bass': -11, 'Vox Hook': -11.5, 'Vox Talk': -10, 'Vox Satz': -9.5, 'Vox Whisper': -12, 'Dub Chord': -16.5, 'Vinyl': -32, 'Sweep Up': -18, 'Sweep Down': -19}
 for k, l in L.items(): l.x -= l.x.mean(0); l.x *= db(G.get(k, G.get(k[:-2]))-5.2)/np.abs(l.x).max(); sf.write(f'{SMP}/{k}.wav', l.x, SR, subtype='PCM_24')
 
 # ---- Arrangement: Spur -> (Takt von, bis, Loop); alle 8 Takte aendert sich genau etwas ----
@@ -134,12 +135,13 @@ A = {
  'TOMS': [(8,72,'Conga'),(92,148,'Conga')],
  'SUB': [(16,40,'Sub A'),(40,72,'Sub B'),(88,96,'Sub A'),(96,136,'Sub B'),(136,144,'Sub A')],
  'BASS': [(16,40,'Bass A'),(40,72,'Bass B'),(80,96,'Bass A'),(96,136,'Bass B'),(136,144,'Bass A')],
- 'VOX HOOK': [(32,48,'Vox Hook A'),(56,72,'Vox Hook B'),(96,112,'Vox Hook B'),(120,136,'Vox Hook A')],
- 'VOX TALK': [(24,32,'Vox Whisper'),(48,56,'Vox Whisper'),(72,80,'Vox Talk'),(80,88,'Vox Whisper'),(112,120,'Vox Talk'),(144,152,'Vox Whisper')],
+ 'VOX SATZ': [(32,40,'Vox Satz'),(56,64,'Vox Satz'),(96,104,'Vox Satz'),(120,128,'Vox Satz')],
+ 'VOX HOOK': [(40,48,'Vox Hook A'),(104,112,'Vox Hook A')],
+ 'VOX TALK': [(72,80,'Vox Talk'),(80,88,'Vox Whisper')],
  'DUB CHORD': [(40,56,'Dub Chord'),(64,92,'Dub Chord'),(104,136,'Dub Chord')],
  'VINYL': [(0,160,'Vinyl')],
  'FX': [(24,32,'Sweep Up'),(32,36,'Sweep Down'),(72,76,'Sweep Down'),(80,88,'Sweep Up'),(88,92,'Sweep Down'),(136,140,'Sweep Down')]}
-SEC = [(0,'INTRO'),(16,'BASS REIN'),(32,'HOOK 1'),(48,'GROOVE'),(56,'HOOK 2'),(72,'BREAK'),(88,'BASS ZURUECK'),(96,'HOOK 3'),(112,'TALK'),(120,'HOOK 4'),(136,'ABBAU'),(144,'OUTRO')]
+SEC = [(0,'INTRO'),(16,'BASS REIN'),(32,'HOOK 1'),(48,'GROOVE'),(56,'HOOK 2'),(72,'BREAK'),(88,'BASS ZURUECK'),(96,'HOOK 3'),(112,'GROOVE 2'),(120,'SATZ'),(136,'ABBAU'),(144,'OUTRO')]
 
 # ---- Live-Set aus der eigenen Set-Vorlage ----
 z = zipfile.ZipFile(HERE+'/../../mikkaner.als.zip'); root = ET.fromstring(gzip.decompress(z.read('mikkaner.als')))
@@ -169,7 +171,7 @@ for i, (tn, clips) in enumerate(A.items()):
     col = (i*5+1) % 70; t = mktrack(tA, f'{i+1:02d} {tn}', col)
     for a, b, k in clips:
         l = L[k]; c = place(t, cA, k, a, b, l.bars, col); f = f'Samples/Imported/{k}.wav'; r = c.find('SampleRef')
-        for p, v in {'FileRef/RelativePath': f, 'FileRef/Path': '/Users/mikkamusik/Desktop/Minimal Dirt V2 Project/'+f, 'FileRef/OriginalFileSize': os.path.getsize(f'{PRJ}/{f}'),
+        for p, v in {'FileRef/RelativePath': f, 'FileRef/Path': '/Users/mikkamusik/Desktop/Minimal Dirt V3 Project/'+f, 'FileRef/OriginalFileSize': os.path.getsize(f'{PRJ}/{f}'),
                      'FileRef/OriginalCrc': 0, 'DefaultDuration': l.n, 'DefaultSampleRate': SR}.items(): setv(r, p, v)
         w = c.findall('WarpMarkers/WarpMarker')[1]; w.set('SecTime', repr(l.bars*4*BEAT)); w.set('BeatTime', str(l.bars*4))
 def midiclip(t, name, a, b, col):
@@ -195,10 +197,10 @@ lo = ls.find('Locators/Locators'); l0 = copy.deepcopy(lo[0]); [lo.remove(x) for 
 for i, (b, n) in enumerate(SEC):
     x = copy.deepcopy(l0); x.set('Id', str(i)); setv(x, 'Time', b*4); setv(x, 'Name', n); setv(x, 'IsSongStart', 'true' if not i else 'false'); lo.append(x)
 buf = io.BytesIO(); ET.ElementTree(root).write(buf, encoding='UTF-8', xml_declaration=True)
-open(PRJ+'/Minimal Dirt V2.als', 'wb').write(gzip.compress(buf.getvalue()))
+open(PRJ+'/Minimal Dirt V3.als', 'wb').write(gzip.compress(buf.getvalue()))
 
 # ---- Vorschau: liest das fertige .als zurueck und mischt genau dessen Clips ----
-r = ET.fromstring(gzip.decompress(open(PRJ+'/Minimal Dirt V2.als', 'rb').read())); n = int(BARS*4*BEAT*SR); mix = np.zeros((n, 2)); cnt = 0
+r = ET.fromstring(gzip.decompress(open(PRJ+'/Minimal Dirt V3.als', 'rb').read())); n = int(BARS*4*BEAT*SR); mix = np.zeros((n, 2)); cnt = 0
 ids = [e.get('Id') for e in r.iter() if e.get('Id') and (e.tag.endswith('Target') or e.tag == 'Pointee')]; assert len(ids) == len(set(ids)), 'doppelte IDs'
 assert int(r.find('LiveSet/NextPointeeId').get('Value')) > max(map(int, ids))
 cache = {}
